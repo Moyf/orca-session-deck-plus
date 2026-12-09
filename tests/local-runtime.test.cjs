@@ -336,6 +336,7 @@ test('local canonical Bot portrait uses only the owner avatar RPC, deduplicated 
   const base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
   const bot = {id:'the-bot', hostId:'local', folderWorkspaceId:'demo', name:'Fixture', avatar:'upload:one', avatarRevision:1};
   let assets = 0;
+  let rotateDuringRead = false;
   let workspaces = [{ ...workspace, botHome:true, bot:bot.name }];
   let roster = [bot];
   const runtime = createLocalRuntime(async () => ({metadata:{runtimeId:'fixture-host'},read:async (method, input) => {
@@ -348,6 +349,7 @@ test('local canonical Bot portrait uses only the owner avatar RPC, deduplicated 
       case 'bots.avatar.read':
         assert.deepEqual(input,{botId:bot.id});
         assets++;
+        if (rotateDuringRead) bot.avatarRevision++;
         return {png:base64};
       default: return {};
     }
@@ -364,13 +366,19 @@ test('local canonical Bot portrait uses only the owner avatar RPC, deduplicated 
   row = (await runtime.inventory()).sessions[0];
   assert.notEqual(prior.botAvatarKey,row.botAvatarKey);
   assert.equal(await runtime.avatar(prior),null);
-  await runtime.avatar(row);
+  rotateDuringRead = true;
+  assert.equal(await runtime.avatar(row),null, 'a revision changed during the PNG read');
+  assert.equal(await runtime.avatar(row),null, 'the new bytes never populate the stale key');
   assert.equal(assets,2);
+  rotateDuringRead = false;
+  row = (await runtime.inventory()).sessions[0];
+  assert.equal(await runtime.avatar(row),'data:image/png;base64,' + base64);
+  assert.equal(assets,3);
   roster = [{...bot,hostId:'ssh:remote'}];
   row = (await runtime.inventory()).sessions[0];
   assert.equal(row.botAvatarKey,undefined);
   assert.equal(await runtime.avatar(row),null);
-  assert.equal(assets,2);
+  assert.equal(assets,3);
 });
 
 test('PNG projection rejects path/URL, invalid signature/base64 and oversize dimension or payload', () => {

@@ -186,12 +186,17 @@ function createLocalRuntime(connect, timing = {}) {
         const { metadata, read } = await connection();
         if (metadata.runtimeId !== target.runtimeId) return null;
         const src = await avatarCache(JSON.stringify([target.runtimeId, row.botAvatarKey]), async () => {
-          const roster = (await read('bots.list', undefined, 3000)).bots;
-          const exact = roster.filter(bot => bot.id === target.botId);
-          if (exact.length !== 1 || exact[0].hostId !== 'local' ||
-              'folder:' + exact[0].folderWorkspaceId !== target.workspaceId ||
-              avatarKey(exact[0]) !== row.botAvatarKey) return null;
-          return read('bots.avatar.read', { botId: target.botId }, 3000);
+          const matches = async () => {
+            const roster = (await read('bots.list', undefined, 3000)).bots;
+            const exact = roster.filter(bot => bot.id === target.botId);
+            return exact.length === 1 && exact[0].hostId === 'local' &&
+              'folder:' + exact[0].folderWorkspaceId === target.workspaceId &&
+              avatarKey(exact[0]) === row.botAvatarKey;
+          };
+          if (!await matches()) return null;
+          const image = await read('bots.avatar.read', { botId: target.botId }, 3000);
+          // The host's current-PNG read has no revision fence. Only cache bytes if the same portrait still owns them.
+          return image?.png && await matches() ? image : null;
         });
         return targets === avatarTargets ? src : null;
       } catch { return null; }
