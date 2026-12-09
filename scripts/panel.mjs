@@ -2,10 +2,15 @@
 // No worker, transport, credential file, or historical bundle is imported here.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const ORIGINAL = 'a03f66cecb53a4c53b9e23f3045ae0ab665afdd7';
 const files = ['bot-layout.ts', 'dots.css', 'dots.html', 'dots.ts', 'inventory-view.ts', 'light-visuals.ts', 'model.ts'];
+const privateOverlay = new URL('./private-panel.overlay.patch', import.meta.url);
+const oldFiles = [...files];
+files.push('inactive-bots.ts');
 const panel = new URL('../src/plus/classic/', import.meta.url);
 const lockUrl = new URL('../classic-panel.lock.json', import.meta.url);
 const [mode = '--check', checkout] = process.argv.slice(2);
@@ -56,21 +61,33 @@ function render(name, source) {
 }
 if (mode === '--check') {
   const locked = JSON.parse(readFileSync(lockUrl, 'utf8'));
-  if (locked.upstream !== ORIGINAL || JSON.stringify(Object.keys(locked.files)) !== JSON.stringify(files))
+  if (locked.upstream !== ORIGINAL || locked.privateOverlaySha256 !== hash(readFileSync(privateOverlay)) || JSON.stringify(Object.keys(locked.files)) !== JSON.stringify(files))
     throw Error('Unexpected classic panel snapshot.');
   for (const name of files)
     if (hash(readFileSync(new URL(name, panel))) !== locked.files[name]) throw Error('Classic panel drift: ' + name);
 } else if (mode === '--sync' || mode === '--verify-source') {
   if (!checkout) throw Error('Pass a checkout containing Session Deck v0.1.3');
-  const manifest = { upstream: ORIGINAL, files: {} };
-  mkdirSync(fileURLToPath(panel), { recursive: true });
-  for (const name of files) {
-    const source = execFileSync('git', ['-C', checkout, 'show', `${ORIGINAL}:src/${name}`], { encoding: 'utf8' });
-    const output = render(name, source);
-    const dest = new URL(name, panel);
-    if (mode === '--sync') writeFileSync(dest, output);
-    else if (readFileSync(dest, 'utf8') !== output) throw Error('Unexpected edit in classic panel: ' + name);
-    manifest.files[name] = hash(output);
+  const manifest = { upstream: ORIGINAL, privateOverlaySha256: hash(readFileSync(privateOverlay)), files: {} };
+  // Recreate only presentation sources; no private checkout or profile is needed.
+  // The overlay captures be4b5d7 plus its subsequent, unreleased UI fixes.
+  const staging = mkdtempSync(join(tmpdir(), 'session-deck-panel-'));
+  try {
+    mkdirSync(join(staging, 'src'));
+    for (const name of oldFiles) {
+      const source = execFileSync('git', ['-C', checkout, 'show', ORIGINAL + ':src/' + name]);
+      writeFileSync(join(staging, 'src', name), source);
+    }
+    execFileSync('git', ['apply', '--unidiff-zero', '--whitespace=nowarn', fileURLToPath(privateOverlay)], { cwd: staging });
+    mkdirSync(fileURLToPath(panel), { recursive: true });
+    for (const name of files) {
+      const output = render(name, readFileSync(join(staging, 'src', name), 'utf8'));
+      const dest = new URL(name, panel);
+      if (mode === '--sync') writeFileSync(dest, output);
+      else if (readFileSync(dest, 'utf8') !== output) throw Error('Unexpected edit in classic panel: ' + name);
+      manifest.files[name] = hash(output);
+    }
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
   }
   const encoded = JSON.stringify(manifest, null, 2) + '\n';
   if (mode === '--sync') writeFileSync(lockUrl, encoded);

@@ -1,3 +1,5 @@
-// Both editions use the same SDK message contract. The Plus panel keeps its
-// historical rendering without forking or extending the catalog protocol.
-export type { Relation, Session, Snapshot, Status } from "../../protocol";
+// Plus's local adapter supplies Bot attention; the public contract stays pinned.
+import type { Session as BaseSession, Snapshot as BaseSnapshot } from "../../protocol";
+export type { Relation, Status } from "../../protocol";
+export type Session = BaseSession & { botNeedsYou?: boolean | null };
+export type Snapshot = Omit<BaseSnapshot, "sessions"> & { sessions: Session[] };

@@ -3,6 +3,7 @@ import { visibleSessions } from "./model";
 import type { Relation, Session, Snapshot } from "./protocol";
 import { botAvatar, labelBotSession, readBotLayout, resolveLinks, splitLights, type BotLayout } from "./bot-layout";
 import { curve, incident, lightTitle, readControls, sortSessions } from "./light-visuals";
+import { inactiveBotRows } from "./inactive-bots";
 import { inventoryView } from "./inventory-view";
 
 function element<K extends keyof HTMLElementTagNameMap>(id: string, name: K) {
@@ -26,7 +27,7 @@ const sessionScroll = element("session-scroll", "div");
 const search = element("search", "input");
 const showNames = element("show-names", "input");
 const showConnections = element("show-connections", "input");
-const hideSleepingBots = element("hide-sleeping-bots", "input");
+const hideInactiveBots = element("hide-inactive-bots", "input");
 const hidePausedBots = element("hide-paused-bots", "input");
 const hideSleepingWorkers = element("hide-sleeping-workers", "input");
 const completed = element("completed", "select");
@@ -46,6 +47,9 @@ const lights = new Map<string, Light>();
 let links: Relation[] = [];
 let activeNode: string | null = null;
 let currentSessionId: string | null = null;
+let currentKnown = false;
+let currentResolved = false;
+let lastHiddenBots: { window: string; ids: Set<string> } | null = null;
 let currentRequestPending = false;
 let panelClosed = false;
 let botLayout: readonly BotLayout[] = [];
@@ -116,7 +120,7 @@ function showTooltip(light: Light) {
           : row.navigation === "workspace" || snapshot?.hostApiOnly ? "Click to open the workspace; select the chat in Orca"
             : row.tabId ? "Click to activate this tab" : "Exact chat navigation unavailable";
   const unread = row.unread === true ? "Unread" : row.unread === false ? "Read" : "Unread state unknown";
-  tooltip.textContent = `[${context}] ${row.title}\n${statusLabel[row.status]} / ${unread}\n${action}`;
+  tooltip.textContent = `[${context}] ${row.title}\n${row.botNeedsYou ? (row.status === "working" ? "Needs you · Working" : "Needs you") : statusLabel[row.status]} / ${unread}\n${action}`;
   tooltip.hidden = false;
   const box = button.getBoundingClientRect();
   const left = Math.max(4, Math.min(box.left, innerWidth - tooltip.offsetWidth - 4));
@@ -141,19 +145,28 @@ function markCurrent(light: Light) {
 }
 
 async function readCurrentSession() {
-  if (panelClosed || document.hidden || currentRequestPending) return;
+  if (panelClosed || document.hidden || currentRequestPending || snapshot?.error) return;
   currentRequestPending = true;
+  const requestedSnapshot = snapshot;
   let id: string | null = null;
+  let known = false;
   try {
     ({ id } = await orca.plugin.request("deck.active", {}, { timeoutMs: 5000 }));
+    known = id !== null;
   } catch { /* No verified current session. */ }
   finally { currentRequestPending = false; }
-  if (panelClosed || id === currentSessionId) return;
+  if (panelClosed || snapshot?.error) return;
+  if (snapshot !== requestedSnapshot) { void readCurrentSession(); return; }
+  const firstResolution = !currentResolved;
+  currentResolved = true;
+  if (!firstResolution && id === currentSessionId && known === currentKnown) return;
+  currentKnown = known;
   const previous = currentSessionId && lights.get(currentSessionId);
   currentSessionId = id;
   if (previous) markCurrent(previous);
   const current = id && lights.get(id);
   if (current) markCurrent(current);
+  if (hideInactiveBots.checked) render();
 }
 
 async function open(light: Light) {
@@ -214,10 +227,22 @@ function render() {
     notice.textContent = noticeError || "Loading sessions…";
     return;
   }
+  const filtering = hideInactiveBots.checked && !["all", "hide"].includes(completed.value);
+  // Keep the last display until the first active-session lookup settles.
+  if (filtering && !currentResolved && !snapshot.error) return;
+  let hiddenBots = new Set<string>();
+  if (filtering && !snapshot.error && currentKnown) {
+    hiddenBots = inactiveBotRows(snapshot.sessions, snapshot.relations || [], completed.value, Date.now(), currentSessionId);
+    lastHiddenBots = { window: completed.value, ids: hiddenBots };
+  } else if (filtering && snapshot.error && lastHiddenBots?.window === completed.value) {
+    hiddenBots = lastHiddenBots.ids;
+  } else {
+    lastHiddenBots = null;
+  }
   const query = search.value.trim().toLowerCase();
   const selected = snapshot.sessions
-    .filter(row => !(hideSleepingBots.checked && row.sleepingBot) &&
-      !(hidePausedBots.checked && row.pausedBot) && !(hideSleepingWorkers.checked && row.sleepingWorker))
+    .filter(row => !hiddenBots.has(row.id))
+    .filter(row => !(hidePausedBots.checked && row.pausedBot && row.botNeedsYou !== true && row.botNeedsYou !== null) && !(hideSleepingWorkers.checked && row.sleepingWorker))
     .map(row => labelBotSession(row, botLayout))
     .filter(row => !query || `${lightTitle(row)} ${row.title} ${row.workspace} ${row.provider}`.toLowerCase().includes(query));
   const group = splitLights(selected, botLayout);
@@ -275,10 +300,10 @@ function render() {
     markCurrent(light);
     light.label.textContent = lightTitle(row);
     light.button.classList.toggle("bot-home-chat", isBot && row.botHomeChat === true && !!row.botName);
-    light.button.dataset.state = row.status;
+    light.button.dataset.state = row.botNeedsYou ? "waiting" : row.status;
     light.button.dataset.unread = row.unread === true ? "true" : row.unread === false ? "false" : "unknown";
     light.button.dataset.id = row.id;
-    light.button.setAttribute("aria-label", `${lightTitle(row)} — ${statusLabel[row.status]}${row.unread === true ? " · Unread" : row.unread === false ? " · Read" : " · Unread unknown"}`);
+    light.button.setAttribute("aria-label", `${lightTitle(row)} — ${row.botNeedsYou ? (row.status === "working" ? "Needs you · Working" : "Needs you") : statusLabel[row.status]}${row.unread === true ? " · Unread" : row.unread === false ? " · Read" : " · Unread unknown"}`);
     if (row.status === "offline") light.button.setAttribute("aria-disabled", "true");
     else light.button.removeAttribute("aria-disabled");
   }
@@ -365,14 +390,14 @@ try {
   const saved = readControls(JSON.parse(localStorage.getItem(preferencesKey) || "null"));
   state.value = saved.state; completed.value = saved.completed; layout.value = saved.layout; sort.value = saved.sort;
   showNames.checked = saved.showNames; showConnections.checked = saved.showConnections;
-  hideSleepingBots.checked = saved.hideSleepingBots;
+  hideInactiveBots.checked = saved.hideInactiveBots;
   hidePausedBots.checked = saved.hidePausedBots;
   hideSleepingWorkers.checked = saved.hideSleepingWorkers;
 } catch { /* Defaults remain usable when local storage is unavailable. */ }
 filters.addEventListener("input", () => {
   try { localStorage.setItem(preferencesKey, JSON.stringify({ state: state.value, completed: completed.value, layout: layout.value, sort: sort.value,
     showNames: showNames.checked, showConnections: showConnections.checked,
-    hideSleepingBots: hideSleepingBots.checked, hidePausedBots: hidePausedBots.checked,
+    hideInactiveBots: hideInactiveBots.checked, hidePausedBots: hidePausedBots.checked,
     hideSleepingWorkers: hideSleepingWorkers.checked })); } catch { /* No new storage capability. */ }
   render();
 });

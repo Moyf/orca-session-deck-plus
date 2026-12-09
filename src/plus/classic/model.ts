@@ -40,8 +40,8 @@ export function visibleSessions(
   now: number,
 ): Session[] {
   return rows.filter((row) => {
-    if (filter !== "all" && row.status !== filter) return false;
-    if (row.status === "error" && row.unread === true) return true;
+    if (filter !== "all" && row.status !== filter && !(filter === "waiting" && row.botNeedsYou === true)) return false;
+    if (row.botNeedsYou === true || (row.status === "error" && row.unread === true)) return true;
     if (!["done", "idle", "error"].includes(row.status)) return true;
     if (completed === "all") return true;
     if (completed === "hide") return false;
@@ -55,7 +55,7 @@ export function counts(rows: Session[]) {
   const count = (status: Status) => rows.filter((row) => row.status === status).length;
   return {
     working: count("working"),
-    waiting: count("waiting"),
+    waiting: rows.filter((row) => row.status === "waiting" || row.botNeedsYou === true).length,
     done: count("done"),
     error: count("error"),
   };
