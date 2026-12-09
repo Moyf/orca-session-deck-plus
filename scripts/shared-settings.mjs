@@ -26,4 +26,3 @@ if (mode === 'verify') {
   writeFileSync(file, bytes);
   writeFileSync(lock, JSON.stringify({ repository, commit: ref, path: source, sha256: hash(bytes) }, null, 2) + '\n');
 } else throw Error('Expected sync or verify.');
-
