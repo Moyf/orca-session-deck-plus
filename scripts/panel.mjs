@@ -16,6 +16,8 @@ function replaceOne(text, old, replacement) {
 }
 function render(name, source) {
   if (name === 'dots.html') return source.replaceAll('Session Deck', 'Session Deck Plus');
+  if (name === 'dots.css') return replaceOne(source, '.light-button { --light:',
+    '.light-button { user-select: none; --light:');
   if (name !== 'dots.ts') return source;
   source = replaceOne(source, '{ id: row.id }, { signal: request.controller.signal, timeoutMs: 30000 }',
     '{ id: row.id, reviewTurn: row.stateChangedAt }, { signal: request.controller.signal, timeoutMs: 30000 }');

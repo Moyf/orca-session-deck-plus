@@ -2,7 +2,7 @@
   "upstream": "a03f66cecb53a4c53b9e23f3045ae0ab665afdd7",
   "files": {
     "bot-layout.ts": "a0526e79941a20c29987b8f782d9496a64547d5725990bf0a7eef4bfa6041b1a",
-    "dots.css": "3aa96020bd093ad27f3341530adba62787e7001a4b22791b974cb974cf0e0ef6",
+    "dots.css": "835d1be3774e8d8efe943a60d1bf29b0dfaba96d14e02ba9581c60d0e783ff70",
     "dots.html": "1dab22788d85819bc06b880404c61ed0d38184641f40aca1a3dadf829b85e523",
     "dots.ts": "7103d853920e514f47430a56dc2e9dc01982a1924a5b04d9614dde78f2abc9d6",
     "inventory-view.ts": "2e765cd8cdd069a8bad1aa16e5eae0b68d747ec53a0405e1d5cc07806ee41d4d",
