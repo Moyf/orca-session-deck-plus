@@ -1,43 +1,38 @@
 # Session Deck Plus
 
-Orca 的手动安装版会话面板。想走插件目录，请使用 [Session Deck](https://github.com/Moyf/orca-session-deck)。两个版本有不同的插件 ID、版本号和 Release，可以独立安装、维护和发布；一般只需启用其中一个，避免看到两份侧栏和状态栏。目录版可从 [Orca 官方目录页面](https://orca.dev/plugins/moyf/orca-session-deck)安装。
+**Session Deck 的完整版，供自行安装，不提交 Orca 插件目录。** Plus 恢复 [Session Deck v0.1.3](https://github.com/Moyf/orca-session-deck/tree/v0.1.3) 的界面和工作流。需要从 Orca 目录安装，请使用 [Session Deck Public](https://orca.dev/plugins/moyf/orca-session-deck)。两版各自发布，插件 ID 独立；建议只启用一个，避免重复显示状态栏和侧栏。请勿给 Plus 仓库添加目录发现用的 `orca-plugin` topic。
 
-### 这个版本多了什么？
+## v0.1.3 的工作方式
 
-- **Bot 会话直达（目前限 Windows 官方桌面版）**：当 Orca 列出的会话与当前本机配置里的 Bot、工作区、提供商及聊天身份唯一吻合时，点击该行会请求 Orca 自带的 CLI 打开并聚焦该聊天。支持可验证的 `/clear` 后继会话。普通聊天仍只打开工作区；终端走 Host API 精确聚焦。
-- **本机自定义会话名**：匹配成功后显示你在 Orca 里手动起的名字，不从聊天正文推测标题。
-- **与目录版共享的绿灯**：面板运行时观察到会话成功结束后，显示「待我查看」呼吸灯。这是插件自己的提醒，不是 Orca 的未读状态，重启后不回填。CLI 回报「已接受目标聊天的聚焦请求」不等于界面已切换，不会把绿灯提前熄灭；可在面板中手动确认。关闭动画偏好下使用静态提示。
-- **不会抢焦点**：刷新只读取，导航只响应点击。不猜测同名聊天，不会在失败后再打开别的工作区。无可靠映射、平台不支持或本地架构变更时，回到普通面板能力。
+- 黄色表示执行中，橙色表示等待，绿色表示完成，红色表示失败。未读完成会话的绿灯按原样呼吸；已读灯和名称变暗，未知状态不冒充已读。当前会话用下划线或灯上方的标记定位。
+- 点灯直达对应的本地普通 Chat、Bot Chat 或终端，不只打开工作区。只有确认选中了那条会话，且没有更新的回复，才会确认此前显示的那轮原生已读。取消、失联或目标不明时不改原生已读。
+- 保留原版 Bot 灯和任务连线、原生自定义标题、按最后消息或创建时间排序、搜索、单独筛掉休眠 Bot／暂停 Bot／休眠 worker，以及原来的布局、名称和连线开关。没有后来 Public 的 Bot 展开列表或 Review 筛选。
 
-### 安装与使用
+## 自行安装
 
-需要 Orca **1.4.297 或更高**。此独立项目不提交到目录，也不要给仓库添加用于目录发现的 `orca-plugin` topic。检查版本与可读源码后，在自己的本机终端执行：
+完整模式面向 **Windows 桌面 Orca 1.4.297 或更高**。在 [Plus Releases](https://github.com/Moyf/orca-session-deck-plus/releases) 选择明确的版本，按 Orca 提示审核权限，启用后打开右侧 **Session Deck Plus**。预览源码可以单独克隆，在该目录执行 `orca plugin dev load . --json`；请不要复用他人的确认指纹。正式发布后也可以用 `orca plugin install Moyf/orca-session-deck-plus@<版本标签>` 安装对应 release。
 
-```shell
-orca plugin install Moyf/orca-session-deck-plus@v0.1.0
-```
+## 数据和权限
 
-按自己机器上 Orca 显示的权限和确认步骤完成安装，启用后打开右侧 **Session Deck Plus**。切勿复用他人的确认指纹。要关闭扩展读取，进入 Orca 的该插件设置，关闭 **Local session enhancements (Plus)**，然后点面板的刷新按钮。不想使用本机接口时，推荐直接装目录版。
+Plus 的完整模式只连接当前运行的本机 Orca。安装时 Orca 仍负责插件权限确认；增强连接使用 Orca 提供的当前 profile 和其本机身份凭证，只访问固定的 Windows 本地命名管道。凭证不发给面板、不写入日志、不出本机。它读取会话身份、标题、状态、确认标记、派发关系和时间戳；不读对话正文，不发消息，不连接配对主机，也没有遥测。只有点灯才可能触发聚焦及原生已读写入，并需要 `workspace:write`。
 
-### 范围、数据与兼容
+可在 Orca 的 Plus 插件设置关闭 **Full local Session Deck (Plus)**，退回公开接口。运行时协议变动或本机身份无法核对时也会退回公开数据；这种情况下有些灯、标题、原生未读和跳转会缺失，不猜测。没有可用路由的远程、WSL 或关闭会话不强行恢复。Public 不打包这条本机连接。
 
-Plus 使用与目录版相同的 Host API 获取行、状态和工作区。开启增强时，它只使用当前 Orca 提供的本机配置路径，按公开行的提供商会话 ID 对本地 `agent-session-domain.db` 作只读索引查询；只取相关身份、用户命名和 `/clear` 关系。只在物理路径位于该配置的 Bot 根目录且通过验证的情况下，才从对应的 `bot.json` 提取 Bot ID。不会遍历聊天内容、读取运行时连接凭据或调用私有 RPC。关闭增强后仍保留基础版的时间戳读取例外。两版均无遥测。
+和 v0.1.3 一样，普通安装默认只显示状态圆点；想在开发目录加载本机 Bot 头像，可在 Windows 的 Plus 源码目录运行 `./scripts/sync-bots.ps1`（PowerShell 7、Node 22.13+）。它手动复制匹配到的头像和布局到不入库的文件，不会作为插件的后台程序自动运行。
 
-精准 Bot 请求仅使用运行中的 Windows Orca 安装目录内的原生 CLI（`resources/bin/orca.exe`），明确指定本机环境及当前配置。不通过 shell 或 PATH 查找，不向配对设备发请求。远程、WSL、终端代理、显式关闭的聊天以及模糊/过期的身份均不强行恢复。系统无可用 SQLite 或架构不兼容时，继续保留基础面板。首次安装请在非关键会话上核对实际定位；自动测试覆盖真实面板和模拟 Host/CLI 以及临时数据库，不等于已逐台验证 Windows 原生切页。
+## 开发
 
-### 一处改动，两版共享
-
-公共 UI、事件/提醒和普通导航的唯一源头是目录仓库的 `shared-core.json`。Plus 自己只维护 `src/plus/`、薄入口、发行清单和集成测试。发布包含源码的固定快照，运行时不下载代码。
-
-先在目录仓库提交公共改动，审核并选定完整 SHA，再在 Plus 仓库运行：
+`shared-core.lock.json` 固定公开仓库的公共消息和 Host API 基础实现。`classic-panel.lock.json` 单独锁定 v0.1.3 的表现层，只在 Plus 使用。经审核后更新公共锁，重新生成 Plus worker 和原版 UI：
 
 ```shell
-node scripts/shared-core.mjs sync ../orca-session-deck <40位提交SHA>
-node scripts/panel.mjs
+node scripts/shared-core.mjs sync ../orca-session-deck <40位公共提交SHA>
+node scripts/panel.mjs --sync ../orca-session-deck
+node scripts/plus-worker.mjs
 node scripts/shared-core.mjs verify
-node scripts/panel.mjs --check
-node --test tests/plus.test.cjs
+node scripts/panel.mjs --verify-source ../orca-session-deck
+node scripts/plus-worker.mjs --check
+node --test tests/*.test.cjs scripts/bot-title-metadata.test.mjs
 orca plugin test .
 ```
 
-提交更新后的源码与 `shared-core.lock.json`。CI 从锁定的上游 Git 提交重建并检测差异，不把 Plus 代码带回目录版。MIT 许可证随源码提供。
+`node scripts/classic-panel-smoke.cjs` 使用 Playwright/Chromium 与 esbuild，通过合成数据核对 v0.1.3 的实际界面行为；不访问真实会话。发行包含代码，不在运行时下载代码。MIT 许可证随源码提供。
