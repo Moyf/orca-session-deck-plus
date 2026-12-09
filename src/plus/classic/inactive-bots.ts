@@ -23,7 +23,7 @@ export function inactiveBotRows(rows: Session[], links: Relation[], window: stri
       }
     }
     const associated = rows.filter(row => attached.has(row.id));
-    if (associated.some(row => row.id === current || (row.botHomeChat === true && row.botNeedsYou !== false) || row.unread !== false ||
+    if (associated.some(row => row.id === current || (row.botHome && row.botId && row.botNeedsYou !== false) || row.unread !== false ||
       !["done", "idle", "error"].includes(row.status) ||
       typeof row.lastMessageAt !== "number" || !Number.isFinite(row.lastMessageAt) ||
       row.lastMessageAt <= 0 || row.lastMessageAt > now || row.lastMessageAt >= threshold)) continue;

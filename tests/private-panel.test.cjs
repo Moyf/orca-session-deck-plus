@@ -34,6 +34,15 @@ test('never hide a Bot with an unknown, active, recent or selected associated se
   assert.equal(hide([bot, { ...bot, id: 'unmatched', botId: undefined }]), false);
 });
 
+test('inactivity must not hide a side chat with Needs You or unknown attention', () => {
+  const side = { ...bot, id: 'side', botHomeChat: false };
+  const hidden = rows => [...inactiveBotRows(rows, [], '60', now, null)];
+  assert.deepEqual(hidden([bot, side]), ['bot', 'side']);
+  for (const attention of [true, null, undefined]) {
+    assert.deepEqual(hidden([bot, { ...side, botNeedsYou: attention }]), []);
+  }
+});
+
 test('Needs You stays visible through Waiting/time filters, while working counts remain accurate', () => {
   const active = { ...bot, status: 'working', botNeedsYou: true };
   const done = { ...bot, status: 'done', botNeedsYou: true };
