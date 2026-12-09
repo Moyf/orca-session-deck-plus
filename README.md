@@ -1,6 +1,6 @@
 # Session Deck Plus
 
-Orca 的手动安装版会话面板。想走插件目录，请使用 [Session Deck](https://github.com/Moyf/orca-session-deck)。两个版本有不同的插件 ID，可以独立安装；一般只需启用其中一个，避免看到两份侧栏和状态栏。
+Orca 的手动安装版会话面板。想走插件目录，请使用 [Session Deck](https://github.com/Moyf/orca-session-deck)。两个版本有不同的插件 ID、版本号和 Release，可以独立安装、维护和发布；一般只需启用其中一个，避免看到两份侧栏和状态栏。目录版可从 [Orca 官方目录页面](https://orca.dev/plugins/moyf/orca-session-deck)安装。
 
 ### 这个版本多了什么？
 
