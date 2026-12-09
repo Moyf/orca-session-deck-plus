@@ -19,6 +19,15 @@ function render(name, source) {
   if (name === 'dots.css') return replaceOne(source, '.light-button { --light:',
     '.light-button { user-select: none; --light:');
   if (name !== 'dots.ts') return source;
+  source = 'import { automaticAvatar } from "./automatic-avatar";\n' + source;
+  source = replaceOne(source, '    const source = isBot && sources.size === 1 ? [...sources][0] : null;',
+    '    const automatic = isBot ? automaticAvatar(row, () => { if (!panelClosed) render(); }) : null;\n' +
+    '    const manual = isBot && sources.size === 1 ? [...sources][0] : null;\n' +
+    '    const source = automatic ?? manual;');
+  source = replaceOne(source, '      avatar.addEventListener("error", () => avatar.remove(), { once: true });',
+    '      avatar.addEventListener("error", () => {\n' +
+    '        if (automatic && manual && avatar.getAttribute("src") === automatic) avatar.src = manual; else avatar.remove();\n' +
+    '      });');
   source = replaceOne(source, '{ id: row.id }, { signal: request.controller.signal, timeoutMs: 30000 }',
     '{ id: row.id, reviewTurn: row.stateChangedAt }, { signal: request.controller.signal, timeoutMs: 30000 }');
   source = replaceOne(source, 'async function readDeck(force: boolean) {',
