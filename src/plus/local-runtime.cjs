@@ -3,6 +3,7 @@
 const { connectLocal } = require('./local-connection.cjs');
 const { avatarKey, createBotAvatarCache } = require('./bot-avatar.cjs');
 const { readSessionTimestamps } = require('./native-timestamps.cjs');
+const { annotateChatAttention, readChatAttention } = require('./bot-attention.cjs');
 
 const { ordinaryChats } = require('./ordinary-chats.cjs');
 const bare = value => String(value || '').replace(/^orca_session_id:/, '');
@@ -287,10 +288,14 @@ function createLocalRuntime(connect, timing = {}) {
         projected.relations = projected.relations.filter(edge => !removed.has(edge.from) && !removed.has(edge.to));
       }
       projected.coverage.botRows = projected.sessions.filter(row => row.botHome && !row.terminalPane && !row.terminalId).length;
-      projected.coverage.unreadUnknown = projected.sessions.filter(row => row.unread === null).length;
       if (!connect) projected.sessions = readSessionTimestamps(process.env.ORCA_USER_DATA_PATH, projected.sessions);
       projected.sessions = projectBotFilters(projected.sessions, inventory.worktrees, tabs.snapshots || [], roster.bots);
       ordinary.qualify(projected.sessions, inventory, tabs.snapshots || [], metadata.runtimeId);
+      // Read only metadata for this inventory's unique, verified local Bot chats.
+      projected.sessions = annotateChatAttention(projected.sessions, pairs => connect
+        ? timing.readChatAttention?.(pairs, now())
+        : readChatAttention(process.env.ORCA_USER_DATA_PATH, pairs, now()));
+      projected.coverage.unreadUnknown = projected.sessions.filter(row => row.unread === null).length;
       return projected;
     },
     async open(row, signal, clickedAt) {
