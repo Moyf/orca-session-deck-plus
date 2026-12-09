@@ -168,9 +168,9 @@ async function open(light: Light) {
     if (pendingOpen !== request || panelClosed) return;
     feedback.textContent = result.message;
     feedback.dataset.failed = String(!result.ok);
-  } catch {
+  } catch (error) {
     if (pendingOpen !== request || panelClosed) return;
-    feedback.textContent = "Navigation was not confirmed.";
+    feedback.textContent = requestFailure(error, "Navigation was not confirmed.");
     feedback.dataset.failed = "true";
   } finally {
     light.button.removeAttribute("aria-busy");
@@ -313,6 +313,12 @@ function apply(value: Snapshot) {
   render();
   void readCurrentSession();
 }
+function requestFailure(error: unknown, fallback: string): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (code === "timeout") return fallback + " Orca timed out; refresh to check the current state.";
+  if (code === "unavailable" || code === "unknown_method") return fallback + " The Orca worker is unavailable (" + code + ").";
+  return fallback + (typeof code === "string" && /^[a-z_]{1,32}$/.test(code) ? " (" + code + ")" : "");
+}
 async function readDeck(force: boolean) {
   const requestedAt = revision;
   refresh.disabled = true;
@@ -326,9 +332,9 @@ async function readDeck(force: boolean) {
     const value = await orca.plugin.request("deck.get", { refresh: force });
     if (revision === requestedAt) apply(value);
     refreshed = !value.error;
-  } catch {
+  } catch (error) {
     if (revision === requestedAt) {
-      noticeError = "Session Deck worker unavailable.";
+      noticeError = requestFailure(error, "Could not load the session list.");
       render();
     }
   } finally {

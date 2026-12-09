@@ -74,6 +74,8 @@ export function createDeckWorker(createAdapter: (orca: OrcaWorkerApi) => PlusDec
     }
     async function publish() {
       if (disposed) return snapshot;
+      // Omit optional unset fields on the JSON wire, including native hostApiOnly.
+      snapshot = JSON.parse(JSON.stringify(snapshot));
       await updateStatusBar();
       if (!disposed) orca.panels.post("deck.changed", snapshot);
       return snapshot;
