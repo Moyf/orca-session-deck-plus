@@ -1,4 +1,4 @@
-import { createDeckWorker } from "./deck-worker";
+import { createDeckWorker } from "./plus/deck-worker";
 import { createPlusAdapter } from "./plus/adapter";
 const worker = createDeckWorker(createPlusAdapter);
 export default worker.activate;
