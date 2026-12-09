@@ -118,7 +118,7 @@ function projectInventory(inventory, tabsResult, contexts = {}, marks = null) {
   if (missing) warnings.push(`${missing} agent rows omitted: no stable pane identity.`);
   if (remote) warnings.push(`${remote} remote agent rows not included: local identity/navigation only.`);
   if (ambiguous.size) warnings.push(`${ambiguous.size} ambiguous duplicate pane identities omitted.`);
-  if (noTab) warnings.push(`${noTab} chat rows have no unique open tab; ordinary tab activation is unavailable; verified Bot chats may still be reopened.`);
+  if (noTab) warnings.push(`${noTab} chat rows have no unique open tab; only chats with a verified identity can be reopened.`);
   const orphanTabs = snapshots.filter(snapshot => !inventory.worktrees?.some(workspace => workspace.worktreeId === snapshot.worktree))
     .flatMap(snapshot => snapshot.tabs || []).filter(tab => tab.type === 'agent-session').length;
   if (orphanTabs) warnings.push(`${orphanTabs} saved chat tabs have no workspace in the live inventory; omitted rather than guessing their owner.`);

@@ -223,7 +223,7 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     await page.evaluate(() => {
       window.currentSession = 'parent';
       window.fixture.sessions.push({ ...window.fixture.sessions[0], id: 'old-bot', sessionId: 'old-bot',
-        tabId: 'old-bot', workspaceId: 'old-home', botId: 'old-bot-id', botHomeChat: false,
+        tabId: 'old-bot', workspaceId: 'old-home', botId: 'old-bot-id', botHomeChat: false, botNeedsYou: false,
         sleepingBot: false, pausedBot: false, lastMessageAt: Date.now() - 2 * 60 * 60 * 1000 });
       window.callbacks.forEach(fn => fn(window.fixture));
     });

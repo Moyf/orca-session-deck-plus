@@ -1,9 +1,18 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { registerHooks } = require('node:module');
+const hook = registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === '../../filter-settings' && context.parentURL?.includes('/src/plus/classic/'))
+      return next(specifier + '.ts', context);
+    return next(specifier, context);
+  }
+});
 const { inactiveBotRows } = require('../src/plus/classic/inactive-bots.ts');
 const { readControls } = require('../src/plus/classic/light-visuals.ts');
 const { counts, visibleSessions } = require('../src/plus/classic/model.ts');
+hook.deregister();
 
 const now = Date.UTC(2026, 11, 9, 12);
 const bot = { id: 'bot', botId: 'b', botHome: true, botHomeChat: true, workspaceId: 'home', botNeedsYou: false,

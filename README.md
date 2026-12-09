@@ -24,13 +24,15 @@ Plus 默认使用完整本机模式。不满足 Orca 权限、运行时不可用
 
 ## 开发
 
-`shared-core.lock.json` 固定公开仓库的公共消息和 Host API 基础实现。`classic-panel.lock.json` 单独锁定 v0.1.3 的表现层，只在 Plus 使用。经审核后更新公共锁，重新生成 Plus worker 和原版 UI：
+`shared-core.lock.json` 固定公开仓库的公共消息和 Host API 基础实现。`shared-settings.lock.json` 可独立更新，只继承 Public 的纯设置与时间规则，不覆盖 Plus 的导航、头像、状态读取或侧栏实现。`classic-panel.lock.json` 固定 0.1.3 表现层及后期 Plus 补丁。审核后按需更新对应锁，再重新生成：
 
 ```shell
-node scripts/shared-core.mjs sync ../orca-session-deck <40位公共提交SHA>
+node scripts/shared-core.mjs sync ../orca-session-deck <40位公共核心提交SHA>
+node scripts/shared-settings.mjs sync ../orca-session-deck <40位公开设置提交SHA>
 node scripts/panel.mjs --sync ../orca-session-deck
 node scripts/plus-worker.mjs
 node scripts/shared-core.mjs verify
+node scripts/shared-settings.mjs verify
 node scripts/panel.mjs --verify-source ../orca-session-deck
 node scripts/plus-worker.mjs --check
 node --test tests/*.test.cjs scripts/bot-title-metadata.test.mjs

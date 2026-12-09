@@ -7,8 +7,8 @@
     "dots.html": "f2a19ebf3542f94b0802ee64a889276b83c6c235cdd807e8e47c960d5c11805b",
     "dots.ts": "2b9d57a8f9563cadb7958255373b1257ffe2cadcfd3c8900c00e6cc27fc8c365",
     "inventory-view.ts": "2e765cd8cdd069a8bad1aa16e5eae0b68d747ec53a0405e1d5cc07806ee41d4d",
-    "light-visuals.ts": "c006c162ead7460094f4d364cdaab6923d44614aa2a408c76293665b52f8a4c2",
-    "model.ts": "735f0890bfaef0ec00ca586a034971346b23242ddfe0980e5d4255ae8b8c1c1e",
-    "inactive-bots.ts": "8a8ecbe62bbe843440569f4e1ef464b1be3fcb8490be7513e2fac03adcc7fb56"
+    "light-visuals.ts": "fc171b48670ccb104f91ced3c2844af96e0586d675e0542c8ec09fe269f90b0b",
+    "model.ts": "4c0dfd78f724d4db33c48198fbf065cab7e2360edb11a3aa2f1bcf3211f31dce",
+    "inactive-bots.ts": "528b3faa7837a3f3548687f952ef0842e4bee1473b2d7c23a114d7a914fa3379"
   }
 }

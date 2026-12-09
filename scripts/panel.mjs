@@ -29,6 +29,25 @@ function render(name, source) {
     return replaceOne(source, 'const bots = rows.filter((row) => !row.terminalId &&',
       'const bots = rows.filter((row) => !row.terminalId && !("terminalPane" in row && row.terminalPane === true) &&');
   }
+  if (name === 'light-visuals.ts') {
+    const start = source.indexOf('export const DEFAULT_CONTROLS = ');
+    const end = source.indexOf('const titleOrder = ', start);
+    if (start < 0 || end < 0) throw Error('Classic settings source drift.');
+    return source.slice(0, start) + 'export { DEFAULT_CONTROLS, readControls } from "../../filter-settings";\n' + source.slice(end);
+  }
+  if (name === 'inactive-bots.ts') {
+    source = 'import { timeRangeStart } from "../../filter-settings";\n' + source;
+    const start = source.indexOf('  let threshold: number;');
+    const end = source.indexOf('  const result = new Set<string>();', start);
+    if (start < 0 || end < 0) throw Error('Classic inactivity source drift.');
+    return source.slice(0, start) + '  const threshold = timeRangeStart(window, now);\n  if (threshold === null) return new Set();\n' + source.slice(end);
+  }
+  if (name === 'model.ts') {
+    source = 'import { timeRangeStart } from "../../filter-settings";\n' + source;
+    return replaceOne(source,
+      '    const start = new Date(now);\n    start.setHours(0, 0, 0, 0);\n    const threshold = completed === "today" ? start.getTime() : now - Number(completed) * 60_000;\n    return row.stateChangedAt > 0 && row.stateChangedAt <= now && row.stateChangedAt >= threshold;',
+      '    const threshold = timeRangeStart(completed, now);\n    return threshold !== null && row.stateChangedAt > 0 && row.stateChangedAt <= now && row.stateChangedAt >= threshold;');
+  }
   if (name !== 'dots.ts') return source;
   source = 'import { automaticAvatar } from "./automatic-avatar";\n' + source;
   source = replaceOne(source, '    const source = isBot && sources.size === 1 ? [...sources][0] : null;',
