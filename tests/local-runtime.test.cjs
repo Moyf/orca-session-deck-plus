@@ -293,7 +293,7 @@ test('a new turn after the click is never marked read', async () => {
 test('listed local Bot side chat without an existing tab can be restored exactly; never guess a workspace', async () => {
   const home = { ...workspace, botHome: true, bot: 'Skynet', agents: [{ ...workspace.agents[0], conversationName: 'Manual' }] };
   const bot = { id: 'bot-side', hostId: 'local', folderWorkspaceId: 'demo', name: home.bot };
-  const shown = { kind: 'chat', orcaSessionId: 'side-root', places: [{ hostId: 'local', worktreeId: home.worktreeId, paneKey: pane }] };
+  const shown = { kind: 'chat', orcaSessionId: 'orca_session_id:side-root', places: [{ hostId: 'local', worktreeId: home.worktreeId, paneKey: pane }] };
   const list = { bot: bot.name, chats: [{ id: 'home-root', closed: false, home: true }, { id: 'side-root', closed: false, home: false }] };
   for (const mode of ['ok', 'new-turn', 'changed-root', 'closed', 'wrong-result', 'wrong-active', 'ambiguous-tab', 'tab-never-created']) {
     let opened = 0, marked = 0, clock = 1, samples = 0;

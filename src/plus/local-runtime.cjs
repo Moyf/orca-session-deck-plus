@@ -41,7 +41,7 @@ function annotateBotHome(row, bot, chats, shown) {
   const exact = chats.chats.filter(chat => bare(chat.id) === bare(shown.orcaSessionId));
   if (!bot.id || exact.length !== 1 || exact[0].closed !== false) return row;
   const isHome = homes.length === 1 && exact[0] === homes[0];
-  return { ...row, navigation: 'bot', botTargetKey: JSON.stringify([bot.id, shown.orcaSessionId]),
+  return { ...row, botId: bot.id, navigation: 'bot', botTargetKey: JSON.stringify([bot.id, bare(shown.orcaSessionId)]),
     ...(isHome ? { botHomeChat: true, botName: bot.name } : {}) };
 }
 function projectInventory(inventory, tabsResult, contexts = {}, marks = null) {
@@ -59,15 +59,21 @@ function projectInventory(inventory, tabsResult, contexts = {}, marks = null) {
       const sid = currentId(paneKey);
       const terminalId = !sid && /^term_/.test(agent.address || '') ? agent.address : null;
       const places = snapshots.filter(snapshot => snapshot.worktree === workspace.worktreeId);
+      const terminalTabs = !sid && places.length === 1 ? places[0].tabs.filter(tab =>
+        tab.type === 'terminal' && tab.parentTabId && tab.leafId &&
+        `${tab.parentTabId}:${tab.leafId}` === paneKey) : [];
+      const terminalTab = terminalTabs.length === 1 ? terminalTabs[0] : null;
       const tabs = places.flatMap(snapshot => snapshot.tabs.filter(tab => tab.type === 'agent-session' && tab.sessionId === sid));
       const exactTab = sid && tabs.length === 1 ? tabs[0] : null;
       if (sid && !exactTab) noTab++;
-      const title = exactTab?.customTitle || exactTab?.title || agent.conversationName || agent.displayName || agent.taskTitle;
+      const title = exactTab?.customTitle || exactTab?.title || terminalTab?.customTitle || agent.conversationName || agent.displayName || agent.taskTitle;
       sessions.push({ id, source: 'orca', workspaceId: workspace.worktreeId,
         workspace: workspace.displayName || 'Workspace', branch: workspace.branch || null, hostId: 'local',
         title: title || `Session · ${workspace.displayName || 'Workspace'} (title unavailable)`,
         titleExact: !!exactTab, provider: agent.agentType || 'agent', sessionId: sid || bare(agent.orcaSessionId) || null,
-        terminalId, paneKey, tabId: exactTab?.id || null, runtimeId: inventory.runtimeId,
+        terminalId, paneKey, ...(!sid && (terminalTab || terminalId || agent.hasLivePty === true) ? { terminalPane: true,
+          terminalSurface: JSON.stringify([terminalTab?.id || null, terminalTab?.ptyId || null, terminalTab?.incarnationId || null]) } : {}),
+        tabId: exactTab?.id || null, runtimeId: inventory.runtimeId,
         botHome: workspace.botHome === true, botName: workspace.bot || null,
         status: statusOf(agent), stateChangedAt: Number(agent.stateStartedAt) || 0,
         unread: markedUnread(agent, paneKey, marks),
@@ -212,9 +218,25 @@ function createLocalRuntime(connect, timing = {}) {
         read('bots.list').catch(() => ({ bots: [] })),
       ]);
       const projected = projectInventory({ ...inventory, runtimeId: metadata.runtimeId }, tabs, contexts.contexts, marks.marks);
-      const chatLists = new Map();
+      const chatLists = new Map(), superseded = new Map();
+      // A PTY in a Bot's workspace is still a terminal. Match its stable pane and
+      // workspace, never its title or an arbitrary terminal from the workspace.
+      const resolveTerminal = async row => {
+        if (row.terminalId) return row;
+        try {
+          const { terminal: t } = await read('terminal.resolvePane', { paneKey: row.paneKey, worktreeId: row.workspaceId });
+          const [tab, pty, incarnation] = JSON.parse(row.terminalSurface);
+          if (t?.worktreeId === row.workspaceId && `${t.tabId}:${t.leafId}` === row.paneKey &&
+              typeof t.handle === 'string' && /^term_.+/.test(t.handle) && (tab || (t.connected && t.ptyId)) && (!t.executionHostId || t.executionHostId === 'local') &&
+              (!pty || t.ptyId === pty) && (!incarnation || t.incarnationId === incarnation))
+            return { ...row, terminalId: t.handle,
+              terminalSurface: JSON.stringify([tab, t.ptyId || null, t.incarnationId || null]) };
+        } catch { /* A retained tab can outlive its terminal. Never turn it into a chat. */ }
+        return row;
+      };
       const enrichBot = async row => {
-        if (!row.botHome || !row.paneKey || !row.sessionId) return row;
+        if (row.terminalPane) return resolveTerminal(row);
+        if (row.terminalId || !row.botHome || !row.paneKey || !row.sessionId) return row;
         const bots = roster.bots.filter(bot => bot.hostId === 'local' &&
           `folder:${bot.folderWorkspaceId}` === row.workspaceId && bot.name === row.botName);
         if (bots.length !== 1 || roster.bots.filter(bot => bot.id === bots[0].id).length !== 1) return row;
@@ -223,7 +245,18 @@ function createLocalRuntime(connect, timing = {}) {
         try {
           const [chats, shown] = await Promise.all([chatLists.get(bot.id),
             read('agent.show', { id: `orca_session_id:${row.sessionId}` })]);
+          if (shown.kind === 'terminal' && bare(shown.orcaSessionId) === row.sessionId && shown.places?.length === 1 &&
+              shown.places[0].hostId === 'local' && shown.places[0].worktreeId === row.workspaceId && shown.places[0].paneKey === row.paneKey)
+            return resolveTerminal({ ...row, terminalPane: true, terminalSurface: '[null,null,null]' });
           const verified = annotateBotHome(row, bot, chats, shown);
+          // On /clear, worktree.ps can still contain the predecessor. agent.show
+          // resolves the root to its running pane; only discard the old row if
+          // that exact successor is independently proven by the roster as well.
+          const place = shown.places?.length === 1 && shown.places[0];
+          if (!verified.botTargetKey && !row.tabId && currentId(row.paneKey) === row.sessionId &&
+              shown.kind === 'chat' && bare(shown.orcaSessionId) && place?.hostId === 'local' &&
+              place.worktreeId === row.workspaceId && place.paneKey !== row.paneKey && currentId(place.paneKey))
+            superseded.set(row.id, { paneKey: place.paneKey, target: JSON.stringify([bot.id, bare(shown.orcaSessionId)]) });
           const key = verified.botTargetKey && avatarKey(bot);
           if (!key) return verified;
           const target = targets.get(key) || {
@@ -239,6 +272,20 @@ function createLocalRuntime(connect, timing = {}) {
         const slice = projected.sessions.slice(start, start + 4);
         projected.sessions.splice(start, slice.length, ...await Promise.all(slice.map(enrichBot)));
       }
+      if (superseded.size) {
+        const removed = new Set();
+        projected.sessions = projected.sessions.filter(row => {
+          const proof = superseded.get(row.id);
+          if (!proof || projected.sessions.filter(candidate => candidate.workspaceId === row.workspaceId &&
+              candidate.paneKey === proof.paneKey && candidate.botTargetKey === proof.target).length !== 1) return true;
+          removed.add(row.id);
+          return false;
+        });
+        // Never transfer the predecessor's read mark, status or relationships.
+        projected.relations = projected.relations.filter(edge => !removed.has(edge.from) && !removed.has(edge.to));
+      }
+      projected.coverage.botRows = projected.sessions.filter(row => row.botHome && !row.terminalPane && !row.terminalId).length;
+      projected.coverage.unreadUnknown = projected.sessions.filter(row => row.unread === null).length;
       if (!connect) projected.sessions = readSessionTimestamps(process.env.ORCA_USER_DATA_PATH, projected.sessions);
       projected.sessions = projectBotFilters(projected.sessions, inventory.worktrees, tabs.snapshots || [], roster.bots);
       return projected;
@@ -246,6 +293,7 @@ function createLocalRuntime(connect, timing = {}) {
     async open(row, signal, clickedAt) {
       const { metadata, read: call } = await connection();
       const read = (method, params, timeout) => call(method, params, timeout, signal);
+      if (row.terminalPane) return { ok: false, exact: false, message: 'This terminal pane has no verified current terminal handle; no chat was opened.' };
       const cancelled = () => signal?.aborted === true;
       const failure = message => ({ ok: false, exact: false, message });
       const cancelledResult = () => failure('Navigation cancelled or superseded; no further activation or read mark sent.');
@@ -288,12 +336,12 @@ function createLocalRuntime(connect, timing = {}) {
             shown.places[0].hostId !== 'local' || shown.places[0].worktreeId !== row.workspaceId)
           return { ok: false, exact: false, message: 'Bot ownership/current chat identity could not be verified.' };
         const chats = await read('bots.chats', { botId: bots[0].id });
-        if (chats.bot !== bots[0].name || chats.chats.filter(chat => chat.id === shown.orcaSessionId).length !== 1 ||
-            chats.chats.filter(chat => chat.id === shown.orcaSessionId && chat.closed === false).length !== 1)
+        if (chats.bot !== bots[0].name || chats.chats.filter(chat => bare(chat.id) === bare(shown.orcaSessionId)).length !== 1 ||
+            chats.chats.filter(chat => bare(chat.id) === bare(shown.orcaSessionId) && chat.closed === false).length !== 1)
           return { ok: false, exact: false, message: 'Bot chat root is missing, closed or ambiguous.' };
-        if (row.botTargetKey && row.botTargetKey !== JSON.stringify([bots[0].id, shown.orcaSessionId]))
+        if (row.botTargetKey && row.botTargetKey !== JSON.stringify([bots[0].id, bare(shown.orcaSessionId)]))
           return failure('Bot or chat identity changed since this row was listed; refresh before retrying.');
-        botProof = { id: bots[0].id, name: bots[0].name, root: shown.orcaSessionId };
+        botProof = { id: bots[0].id, name: bots[0].name, root: bare(shown.orcaSessionId) };
       }
       if (!homes[0].isActive && !row.botHome) {
         if (cancelled()) return cancelledResult();
@@ -370,7 +418,7 @@ function createLocalRuntime(connect, timing = {}) {
       if (confirmed < 2) return failure('Tab activation was requested once, but stable active tab/workspace readback did not confirm it.');
       if (botProof) {
         const shown = await read('agent.show', { id: `orca_session_id:${row.sessionId}` });
-        if (shown.orcaSessionId !== botProof.root || shown.kind !== 'chat' || shown.places?.length !== 1 ||
+        if (bare(shown.orcaSessionId) !== botProof.root || shown.kind !== 'chat' || shown.places?.length !== 1 ||
             shown.places[0].paneKey !== row.paneKey || shown.places[0].worktreeId !== row.workspaceId || shown.places[0].hostId !== 'local')
           return { ok: false, exact: false, message: 'Bot identity changed after activation; success cannot be confirmed.' };
         if (cancelled()) return cancelledResult();
