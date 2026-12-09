@@ -1,12 +1,14 @@
 # Session Deck Plus
 
-**Session Deck 的完整版，供自行安装，不提交 Orca 插件目录。** Plus 恢复 [Session Deck v0.1.3](https://github.com/Moyf/orca-session-deck/tree/v0.1.3) 的界面和工作流。需要从 Orca 目录安装，请使用 [Session Deck Public](https://orca.dev/plugins/moyf/orca-session-deck)。两版各自发布，插件 ID 独立；建议只启用一个，避免重复显示状态栏和侧栏。请勿给 Plus 仓库添加目录发现用的 `orca-plugin` topic。
+**Session Deck 的完整版，供自行安装，不提交 Orca 插件目录。** Plus 延续 [Session Deck v0.1.3](https://github.com/Moyf/orca-session-deck/tree/v0.1.3) 的界面和工作流。需要从 Orca 目录安装，请使用 [Session Deck Public](https://orca.dev/plugins/moyf/orca-session-deck)。两版各自发布，插件 ID 独立；建议只启用一个，避免重复显示状态栏和侧栏。请勿给 Plus 仓库添加目录发现用的 `orca-plugin` topic。
 
-## v0.1.3 的工作方式
+## Plus 的工作方式
 
 - 黄色表示执行中，橙色表示等待，绿色表示完成，红色表示失败。未读完成会话的绿灯按原样呼吸；已读灯和名称变暗，未知状态不冒充已读。当前会话用下划线或灯上方的标记定位。
 - 点灯直达对应的本地普通 Chat、Bot Chat 或终端，不只打开工作区。只有确认选中了那条会话，且没有更新的回复，才会确认此前显示的那轮原生已读。取消、失联或目标不明时不改原生已读。
-- 保留原版 Bot 灯和任务连线、原生自定义标题、按最后消息或创建时间排序、搜索、单独筛掉休眠 Bot／暂停 Bot／休眠 worker，以及原来的布局、名称和连线开关。没有后来 Public 的 Bot 展开列表或 Review 筛选。
+- 保留原版 Bot 灯和任务连线、原生自定义标题、按最后消息或创建时间排序、搜索，以及原来的布局、名称和连线开关。没有后来 Public 的 Bot 展开列表或 Review 筛选。
+
+设置按 **Display** 和 **Filters** 分组。**Time Range** 默认 1 小时；**Hide inactive bots** 使用同一时间范围，不把「近期没动静」说成 Orca 报告的休眠。**Hide paused bots** 和非活动 worker 筛选各自独立。无法验证近期活动或 Needs You 状态时，不把会话误隐藏。
 
 ## 自行安装
 
