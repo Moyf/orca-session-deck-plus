@@ -276,6 +276,25 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     }
     await page.setViewportSize({ width: 515, height: 965 });
     await page.evaluate(() => {
+      const native = window.fixture.sessions.find(row => row.id === 'unread');
+      const bot = window.fixture.sessions.find(row => row.id === 'parent');
+      window.fixture.sessions.push(
+        { ...native, id: 'reopen', title: 'Closed chat', tabId: null, canReopenChat: true },
+        { ...native, id: 'no-route', title: 'Unmatched chat', tabId: null },
+        { ...bot, id: 'no-pty', title: 'Terminal without PTY', status: 'working', sleepingBot: false, terminalPane: true, tabId: null, terminalId: null }
+      );
+      window.callbacks.forEach(fn => fn(window.fixture));
+    });
+    for (const [id, action] of [
+      ['reopen', 'Click to reopen this chat'],
+      ['no-route', 'Exact chat navigation unavailable'],
+      ['no-pty', 'Exact terminal focus unavailable']
+    ]) {
+      await page.locator(`#deck [data-id="${id}"]`).hover();
+      assert.ok((await page.locator('#tooltip').textContent()).endsWith(action));
+    }
+    await page.evaluate(() => {
+      window.fixture.sessions = window.fixture.sessions.filter(row => !['reopen', 'no-route', 'no-pty'].includes(row.id));
       const initial = window.fixture.sessions.find(row => row.id === 'unread');
       window.fixture.sessions.push(...Array.from({length: 100}, (_, i) => ({...initial, id: `extra-${i}`, title: `Long session ${i} — enough text to occupy a column`})));
       window.callbacks.forEach(fn => fn(window.fixture));

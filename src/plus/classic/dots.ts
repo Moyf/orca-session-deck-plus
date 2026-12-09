@@ -110,9 +110,11 @@ function showTooltip(light: Light) {
   const { row, button } = light;
   const context = row.botHome && row.botName ? row.botName : row.branch?.replace(/^(refs\/heads\/|refs\/remotes\/)/, "") || row.workspace;
   const action = row.status === "offline" ? "Session is offline" : row.terminalId
-    ? "Click to focus this terminal" : row.navigation === "bot" ? "Click to request Bot chat focus"
-      : row.navigation === "workspace" || snapshot?.hostApiOnly ? "Click to open the workspace; select the chat in Orca"
-        : row.tabId ? "Click to activate this tab" : "Tab activation unavailable";
+    ? "Click to focus this terminal" : "terminalPane" in row && row.terminalPane === true ? "Exact terminal focus unavailable"
+      : row.navigation === "bot" ? "Click to request Bot chat focus"
+        : "canReopenChat" in row && row.canReopenChat === true ? "Click to reopen this chat"
+          : row.navigation === "workspace" || snapshot?.hostApiOnly ? "Click to open the workspace; select the chat in Orca"
+            : row.tabId ? "Click to activate this tab" : "Exact chat navigation unavailable";
   const unread = row.unread === true ? "Unread" : row.unread === false ? "Read" : "Unread state unknown";
   tooltip.textContent = `[${context}] ${row.title}\n${statusLabel[row.status]} / ${unread}\n${action}`;
   tooltip.hidden = false;

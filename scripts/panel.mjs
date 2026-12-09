@@ -18,6 +18,12 @@ function render(name, source) {
   if (name === 'dots.html') return source.replaceAll('Session Deck', 'Session Deck Plus');
   if (name === 'dots.css') return replaceOne(source, '.light-button { --light:',
     '.light-button { user-select: none; --light:');
+  if (name === 'bot-layout.ts') {
+    source = replaceOne(source, '  if (row.terminalId || row.titleExact) return row;',
+      '  if (row.terminalId || ("terminalPane" in row && row.terminalPane === true) || row.titleExact) return row;');
+    return replaceOne(source, 'const bots = rows.filter((row) => !row.terminalId &&',
+      'const bots = rows.filter((row) => !row.terminalId && !("terminalPane" in row && row.terminalPane === true) &&');
+  }
   if (name !== 'dots.ts') return source;
   source = 'import { automaticAvatar } from "./automatic-avatar";\n' + source;
   source = replaceOne(source, '    const source = isBot && sources.size === 1 ? [...sources][0] : null;',
@@ -42,9 +48,11 @@ function render(name, source) {
   source = replaceOne(source, '  } catch {\n    if (pendingOpen !== request || panelClosed) return;\n    feedback.textContent = "Navigation was not confirmed.";',
     '  } catch (error) {\n    if (pendingOpen !== request || panelClosed) return;\n    feedback.textContent = requestFailure(error, "Navigation was not confirmed.");');
   return replaceOne(source, '    ? "Click to focus this terminal" : row.tabId ? "Click to activate this tab" : "Tab activation unavailable";',
-    '    ? "Click to focus this terminal" : row.navigation === "bot" ? "Click to request Bot chat focus"\n' +
-    '      : row.navigation === "workspace" || snapshot?.hostApiOnly ? "Click to open the workspace; select the chat in Orca"\n' +
-    '        : row.tabId ? "Click to activate this tab" : "Tab activation unavailable";');
+    '    ? "Click to focus this terminal" : "terminalPane" in row && row.terminalPane === true ? "Exact terminal focus unavailable"\n' +
+    '      : row.navigation === "bot" ? "Click to request Bot chat focus"\n' +
+    '        : "canReopenChat" in row && row.canReopenChat === true ? "Click to reopen this chat"\n' +
+    '          : row.navigation === "workspace" || snapshot?.hostApiOnly ? "Click to open the workspace; select the chat in Orca"\n' +
+    '            : row.tabId ? "Click to activate this tab" : "Exact chat navigation unavailable";');
 }
 if (mode === '--check') {
   const locked = JSON.parse(readFileSync(lockUrl, 'utf8'));
