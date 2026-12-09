@@ -5,15 +5,19 @@ const { registerHooks } = require('node:module');
 
 // Use the production worker and its dependencies; only resolve the extensionless
 // imports normally resolved by Orca's TS loader. No Orca profile or credentials.
-test('native, cached and offline snapshots cross Orca’s JSON-only panel boundary', async t => {
+function enableTypeScriptImports(t) {
   const hook = registerHooks({
     resolve(specifier, context, next) {
-      if (context.parentURL?.endsWith('/src/plus/deck-worker.ts') &&
-          ['../model', '../deck-adapter'].includes(specifier)) specifier += '.ts';
+      if (context.parentURL?.includes('/src/') && specifier.startsWith('.') &&
+          !/\.\w+$/.test(specifier)) specifier += '.ts';
       return next(specifier, context);
     },
   });
   t.after(() => hook.deregister());
+}
+
+test('native, cached and offline snapshots cross Orca’s JSON-only panel boundary', async t => {
+  enableTypeScriptImports(t);
   const { createDeckWorker } = await import('../src/plus/deck-worker.ts');
   const handlers = new Map(), pushes = [];
   let failed = false;
@@ -46,9 +50,67 @@ test('native, cached and offline snapshots cross Orca’s JSON-only panel bounda
   failed = true;
   const offline = await get(true);
   jsonOnly(offline);
-  assert.match(offline.error,/inventory unavailable \(unavailable\)/i);
+  assert.match(offline.error,/local Orca session data unavailable \(unavailable\)/i);
   assert.equal(offline.sessions[0].status,'offline');
   assert.equal(offline.sessions[0].lastMessageAt,undefined);
   assert.equal(pushes.length,2);
   pushes.forEach(jsonOnly);
+});
+
+test('Plus uses only approved native inventory, distinguishes failed sessions from offline, and refuses stale actions', async t => {
+  enableTypeScriptImports(t);
+  const { createDeckWorker } = await import('../src/plus/deck-worker.ts');
+  const { createPlusAdapter } = await import('../src/plus/adapter.ts');
+  const grants = ['agent:read', 'workspace:read', 'workspace:write', 'settings:own'];
+  const handlers = new Map(), calls = [], statuses = [];
+  let available = true, readCount = 0, opened = 0, show = true;
+  const api = {
+    grantedCapabilities:grants,
+    events:{on:()=>({dispose(){}})}, commands:{register(){}},
+    panels:{handle:(n,h)=>handlers.set(n,h),post(){}},
+    settings:{get:async name=>{assert.equal(name,'showStatusBar');return show;},onDidChange:()=>({dispose(){}})},
+    host:{async call(name,args){
+      calls.push(name);
+      if (name === 'workspace.readContext') return {workspaceId:'fixture'};
+      if (name === 'statusBar.update') { statuses.push(args); return {ok:true}; }
+      assert.fail('Unexpected host call: ' + name);
+    }},
+  };
+  const runtime = {
+    async inventory() {
+      ++readCount;
+      if (!available) throw Object.assign(new Error('private error detail'), {code:'local_unavailable'});
+      return { sessions:[{ id:'a', runtimeId:'fixture', status:'error', stateChangedAt:2 },
+        { id:'b', runtimeId:'fixture', status:'working', stateChangedAt:1 }],
+      warnings:[], relations:[] };
+    },
+    async open() { ++opened; return {ok:true, exact:true, message:'fixture'}; },
+  };
+  const worker = createDeckWorker(orca=>createPlusAdapter(orca,{runtime}));
+  worker.activate(api);
+  t.after(worker.deactivate);
+  const get = () => handlers.get('deck.get')({refresh:true});
+  const healthy = await get();
+  assert.equal(healthy.error,null);
+  assert.equal(statuses.at(-1).text,'Sessions 1 working · 1 failed session');
+  assert.equal(statuses.at(-1).tone,'danger');
+
+  show = false; available = false;
+  const offline = await get();
+  assert.match(offline.error,/Full local Orca session data unavailable \(local_unavailable\)/);
+  assert.ok(!offline.error.includes('private error detail'));
+  assert.ok(offline.sessions.every(row=>row.status==='offline'));
+  assert.equal(statuses.at(-1).text,'Session Deck Plus offline');
+  assert.equal(statuses.at(-1).tooltip,offline.error);
+  assert.equal(statuses.at(-1).visible,false);
+  const click = await handlers.get('deck.open')({id:healthy.sessions[0].id},{signal:new AbortController().signal});
+  assert.equal(click.ok,false);
+  assert.equal(opened,0);
+  assert.match(click.message,/Full local Orca session data unavailable/);
+
+  const beforeRevoked = readCount;
+  grants.splice(grants.indexOf('agent:read'),1);
+  assert.match((await get()).error,/needs Orca permission/);
+  assert.equal(readCount,beforeRevoked);
+  assert.ok(calls.every(name=>['statusBar.update','workspace.readContext'].includes(name)));
 });

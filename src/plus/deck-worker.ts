@@ -54,8 +54,8 @@ export function createDeckWorker(createAdapter: (orca: OrcaWorkerApi) => PlusDec
         await orca.host.call("statusBar.update", {
           id: "sessions",
           text: snapshot.error
-            ? "Sessions offline"
-            : `Sessions ${c.working} working${c.waiting ? ` · ${c.waiting} waiting` : ""}${c.error ? ` · ${c.error} error` : ""}`,
+            ? "Session Deck Plus offline"
+            : `Sessions ${c.working} working${c.waiting ? ` · ${c.waiting} waiting` : ""}${c.error ? ` · ${c.error} failed session${c.error === 1 ? "" : "s"}` : ""}`,
           tone: snapshot.error
             ? "danger"
             : c.waiting
@@ -65,7 +65,7 @@ export function createDeckWorker(createAdapter: (orca: OrcaWorkerApi) => PlusDec
                 : c.working
                   ? "accent"
                   : "neutral",
-          tooltip: "Session Deck Plus — Orca session counts; toggle the right sidebar",
+          tooltip: snapshot.error ?? "Session Deck Plus — counts of Orca conversations; failed sessions are not plugin errors.",
           visible,
         });
       } catch {
@@ -99,7 +99,10 @@ export function createDeckWorker(createAdapter: (orca: OrcaWorkerApi) => PlusDec
         snapshot = {
           ...snapshot,
           sessions: snapshot.sessions.map((row) => ({ ...row, needsReview: false, reviewTurn: undefined, createdAt: undefined, lastMessageAt: undefined, status: "offline" })),
-          error: `Session inventory unavailable (${deckErrorCode(error)}). Refresh to retry.`,
+          warnings: [],
+          error: deckErrorCode(error) === "capability_denied"
+            ? "Session Deck Plus needs Orca permission to read workspaces and agent sessions."
+            : `Full local Orca session data unavailable (${deckErrorCode(error)}). Reopen this panel or refresh to retry.`,
         };
       }
       return publish();
@@ -146,7 +149,7 @@ export function createDeckWorker(createAdapter: (orca: OrcaWorkerApi) => PlusDec
           return {
             ok: false,
             exact: false,
-            message: "Session is missing or offline. Refresh before retrying.",
+            message: fresh.error ?? "Session is missing or offline. Refresh before retrying.",
           };
         // The classic panel transmits the completion it was actually showing.
         // Never replace it with the potentially newer completion from refresh().
@@ -239,7 +242,6 @@ export function createDeckWorker(createAdapter: (orca: OrcaWorkerApi) => PlusDec
     if (orca.grantedCapabilities.includes("settings:own")) {
       subscriptions.push(orca.settings.onDidChange(({ key }) => {
         if (key === "showStatusBar") void serial(updateStatusBar);
-        if (key === "enablePlusMetadata") scheduleRefresh();
       }));
     }
     // Repair missed events/closed tabs. This is not a UI clock timer.
