@@ -4,6 +4,7 @@ const { connectLocal } = require('./local-connection.cjs');
 const { avatarKey, createBotAvatarCache } = require('./bot-avatar.cjs');
 const { readSessionTimestamps } = require('./native-timestamps.cjs');
 
+const { ordinaryChats } = require('./ordinary-chats.cjs');
 const bare = value => String(value || '').replace(/^orca_session_id:/, '');
 const selector = id => /^(folder|identity|id):/.test(id) ? id : `id:${id}`;
 const key = (workspace, pane) => JSON.stringify([workspace, pane]);
@@ -153,6 +154,7 @@ function projectBotFilters(rows, workspaces, snapshots, bots) {
 }
 
 function createLocalRuntime(connect, timing = {}) {
+  const ordinary = ordinaryChats(timing.verifyOrdinaryRecords);
   const avatarCache = createBotAvatarCache();
   let avatarTargets = new Map();
   const now = timing.now || Date.now;
@@ -288,6 +290,7 @@ function createLocalRuntime(connect, timing = {}) {
       projected.coverage.unreadUnknown = projected.sessions.filter(row => row.unread === null).length;
       if (!connect) projected.sessions = readSessionTimestamps(process.env.ORCA_USER_DATA_PATH, projected.sessions);
       projected.sessions = projectBotFilters(projected.sessions, inventory.worktrees, tabs.snapshots || [], roster.bots);
+      ordinary.qualify(projected.sessions, inventory, tabs.snapshots || [], metadata.runtimeId);
       return projected;
     },
     async open(row, signal, clickedAt) {
@@ -300,14 +303,17 @@ function createLocalRuntime(connect, timing = {}) {
       if (cancelled()) return cancelledResult();
       // bots.chats.open can create the missing tab. Only a uniquely proven,
       // still-current local bot chat gets this exception to the existing-tab rule.
-      const restore = !row.tabId && row.botHome && row.navigation === 'bot' && !!row.botTargetKey &&
+      const restoreBot = !row.tabId && row.botHome && row.navigation === 'bot' && !!row.botTargetKey &&
         currentId(row.paneKey) === row.sessionId && !row.tabOnly;
+      const restoreChat = row.canReopenChat === true && !row.botHome && !row.tabId;
+      const restore = restoreBot || restoreChat;
       if (row.hostId !== 'local' || row.runtimeId !== metadata.runtimeId || !row.sessionId || (!row.tabId && !restore) || (!row.tabOnly && !currentId(row.paneKey)))
         return { ok: false, exact: false, message: 'Exact chat identity is unavailable; no workspace-only navigation was attempted.' };
       const inv = await read('worktree.ps', { limit: 10000 });
       const homes = inv.worktrees.filter(workspace => workspace.worktreeId === row.workspaceId && workspace.hostId === 'local');
       if (inv.truncated || homes.length !== 1 || (!row.tabOnly && homes[0].agents?.filter(agent => agent.paneKey === row.paneKey).length !== 1))
         return { ok: false, exact: false, message: 'Chat pane changed or became ambiguous; refresh before retrying.' };
+      if (restoreChat && !ordinary.check(row, homes[0])) return failure('This saved chat is no longer available in this workspace.');
       const target = selector(row.workspaceId);
       const before = await read('session.tabs.list', { worktree: target });
       let selectedTabId = row.tabId;
@@ -384,6 +390,14 @@ function createLocalRuntime(connect, timing = {}) {
         const opened = await read('bots.chats.open', { bot: botProof.id, chatId: botProof.root, focus: true });
         if (opened.focused !== true || opened.bot !== botProof.name || opened.chatId !== botProof.root || opened.sessionId !== row.sessionId)
           return { ok: false, exact: false, message: 'Bot opener did not confirm the exact current chat; no request repeated.' };
+      } else if (restoreChat) {
+        // Last possible check of the PRIMARY KEY, provider and local workspace; never a title/provider handle.
+        if (!ordinary.check(row, readyWorkspace.worktrees.find(w => w.worktreeId === row.workspaceId)) || cancelled())
+          return failure('Saved chat identity changed; no reopen was requested.');
+        const opened = await read('agentSession.reveal', { sessionId: row.sessionId });
+        if (opened?.ok !== true || opened?.sessionId !== row.sessionId || opened.workspaceId !== row.workspaceId ||
+            opened.agent !== row.provider || opened.readable !== true)
+          return failure('Orca could not reopen the exact saved chat. No new chat was created.');
       } else await read('session.tabs.activate', { worktree: target, tabId: row.tabId, navigation: 'host', intent: 'user' });
       // Readback, never a repeat mutation. Require two consecutive exact samples:
       // the first selection publication may still be followed by workspace restore.
