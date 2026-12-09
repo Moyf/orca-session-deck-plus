@@ -30,13 +30,6 @@
         "description": "Show Session Deck’s working and waiting counts in Orca’s status bar.",
         "type": "boolean",
         "default": true
-      },
-      {
-        "key": "enablePlusMetadata",
-        "type": "boolean",
-        "default": true,
-        "title": "Full local Session Deck (Plus)",
-        "description": "Use the local Orca runtime for session titles, states and links. A verified click can focus the exact chat and acknowledge its displayed reply. Disable to use the public Host API fallback."
       }
     ],
     "statusBarItems": [
