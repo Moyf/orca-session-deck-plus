@@ -63,7 +63,7 @@ test('Plus uses only approved native inventory, distinguishes failed sessions fr
   const { createPlusAdapter } = await import('../src/plus/adapter.ts');
   const grants = ['agent:read', 'workspace:read', 'workspace:write', 'settings:own'];
   const handlers = new Map(), calls = [], statuses = [];
-  let available = true, readCount = 0, opened = 0, show = true;
+  let available = true, readCount = 0, opened = 0, avatars = 0, show = true;
   const api = {
     grantedCapabilities:grants,
     events:{on:()=>({dispose(){}})}, commands:{register(){}},
@@ -80,10 +80,11 @@ test('Plus uses only approved native inventory, distinguishes failed sessions fr
     async inventory() {
       ++readCount;
       if (!available) throw Object.assign(new Error('private error detail'), {code:'local_unavailable'});
-      return { sessions:[{ id:'a', runtimeId:'fixture', status:'error', stateChangedAt:2 },
+      return { sessions:[{ id:'a', runtimeId:'fixture', status:'error', stateChangedAt:2, botAvatarKey:'fixture' },
         { id:'b', runtimeId:'fixture', status:'working', stateChangedAt:1 }],
       warnings:[], relations:[] };
     },
+    async avatar() { ++avatars; return 'data:image/png;base64,fixture'; },
     async open() { ++opened; return {ok:true, exact:true, message:'fixture'}; },
   };
   const worker = createDeckWorker(orca=>createPlusAdapter(orca,{runtime}));
@@ -95,6 +96,12 @@ test('Plus uses only approved native inventory, distinguishes failed sessions fr
   assert.equal(statuses.at(-1).text,'Sessions 1 working · 1 failed session');
   assert.equal(statuses.at(-1).tone,'danger');
 
+  const signal = new AbortController().signal;
+  const avatar = id => handlers.get('deck.avatar')({id},{signal});
+  assert.deepEqual(await avatar(healthy.sessions[0].id),{src:'data:image/png;base64,fixture'});
+  assert.deepEqual(await avatar(healthy.sessions[1].id),{src:null});
+  assert.equal(avatars,1);
+  assert.ok(!JSON.stringify(healthy).includes('data:image/'));
   show = false; available = false;
   const offline = await get();
   assert.match(offline.error,/Full local Orca session data unavailable \(local_unavailable\)/);
@@ -106,6 +113,8 @@ test('Plus uses only approved native inventory, distinguishes failed sessions fr
   const click = await handlers.get('deck.open')({id:healthy.sessions[0].id},{signal:new AbortController().signal});
   assert.equal(click.ok,false);
   assert.equal(opened,0);
+  assert.deepEqual(await avatar(healthy.sessions[0].id),{src:null});
+  assert.equal(avatars,1);
   assert.match(click.message,/Full local Orca session data unavailable/);
 
   const beforeRevoked = readCount;

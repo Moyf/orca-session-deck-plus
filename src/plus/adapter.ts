@@ -6,6 +6,7 @@ import { createLocalRuntime, type LocalRuntime } from "./local-runtime.cjs";
 
 export interface PlusDeckAdapter extends DeckAdapter {
   open(row: Session, signal: AbortSignal, clickedAt?: number): Promise<Navigation>;
+  avatar?(row: Session): Promise<string | null>;
 }
 export function createPlusAdapter(orca: OrcaWorkerApi, overrides: { runtime?: LocalRuntime } = {}): PlusDeckAdapter {
   const granted = (capability: "agent:read" | "workspace:read" | "workspace:write") =>
@@ -41,6 +42,11 @@ export function createPlusAdapter(orca: OrcaWorkerApi, overrides: { runtime?: Lo
       const id = await native.activeSession(before.workspaceId, snapshot.sessions);
       const after = await orca.host.call("workspace.readContext");
       return canRead() && before.workspaceId === after?.workspaceId ? id : null;
+    },
+    async avatar(row) {
+      if (!canRead() || !row.runtimeId || row.status === "offline" || !native.avatar) return null;
+      const src = await native.avatar(row);
+      return canRead() ? src : null;
     },
     async open(row, signal, clickedAt) {
       if (!canWrite() || signal.aborted) return { ok: false, exact: false, message: "Workspace navigation is not permitted or was cancelled." };
