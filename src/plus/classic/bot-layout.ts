@@ -36,7 +36,7 @@ export function botAvatar(path: string | undefined) {
 }
 
 export function labelBotSession(row: Session, layout: readonly BotLayout[]): Session {
-  if (row.terminalId || row.titleExact) return row;
+  if (row.terminalId || ("terminalPane" in row && row.terminalPane === true) || row.titleExact) return row;
   const homes = layout.filter(bot => bot.homeWorkspaceId === row.workspaceId);
   if (!homes.length) return row;
   const matches = homes.filter(bot => row.sessionId && bot.parentSessionId === row.sessionId);
@@ -52,7 +52,7 @@ export function labelBotSession(row: Session, layout: readonly BotLayout[]): Ses
 }
 
 export function splitLights(rows: Session[], layout: readonly BotLayout[]) {
-  const bots = rows.filter((row) => !row.terminalId && (row.botHome || layout.some((bot) => bot.homeWorkspaceId === row.workspaceId)));
+  const bots = rows.filter((row) => !row.terminalId && !("terminalPane" in row && row.terminalPane === true) && (row.botHome || layout.some((bot) => bot.homeWorkspaceId === row.workspaceId)));
   const botIds = new Set(bots.map((row) => row.id));
   const sessions = rows.filter((row) => !botIds.has(row.id));
   const links = sessions.flatMap((row) => {

@@ -10,8 +10,8 @@ const { randomUUID } = require('node:crypto');
 const { safePath, localAbsolute } = require('./metadata.cjs');
 
 const reads = new Set(['worktree.ps', 'session.tabs.listAll', 'session.tabs.list',
-  'agentActivity.orchestration', 'agentActivity.marks', 'bots.list', 'bots.chats', 'agent.show', 'bots.avatar.read']);
-const writes = new Set(['worktree.activate', 'session.tabs.activate', 'bots.chats.open', 'agentActivity.setRead']);
+  'agentActivity.orchestration', 'agentActivity.marks', 'bots.list', 'bots.chats', 'agent.show', 'bots.avatar.read', 'terminal.resolvePane']);
+const writes = new Set(['worktree.activate', 'session.tabs.activate', 'agentSession.reveal', 'bots.chats.open', 'agentActivity.setRead']);
 const fail = () => Object.assign(new Error('Local Orca session unavailable.'), { code: 'local_unavailable' });
 function endpointFor(meta) {
   if (!meta || typeof meta.runtimeId !== 'string' || !/^[\w-]{4,128}$/.test(meta.runtimeId) ||

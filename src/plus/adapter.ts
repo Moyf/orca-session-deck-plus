@@ -27,8 +27,11 @@ export function createPlusAdapter(orca: OrcaWorkerApi, overrides: { runtime?: Lo
       const context = await orca.host.call("workspace.readContext").catch(() => null);
       requireRead();
       // Cached panel clicks must not rebind across a replaced runtime, tab or Bot target.
-      const ids = new Map(data.sessions.map(row => [row.id, JSON.stringify([
+      const ids = new Map(data.sessions.map(row => [row.id, "ordinaryTarget" in row && row.ordinaryTarget === true
+        ? JSON.stringify(["plus/ordinary", row.runtimeId, row.workspaceId, row.provider, row.sessionId])
+        : JSON.stringify([
         "plus/local", row.runtimeId, row.id, row.sessionId, row.tabId, row.terminalId,
+        ...("terminalSurface" in row ? [row.terminalSurface] : []),
         ...("botTargetKey" in row ? [row.botTargetKey] : []),
       ])]));
       return { ...data, focusedWorkspaceId: context?.workspaceId ?? null,

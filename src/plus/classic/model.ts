@@ -1,3 +1,4 @@
+import { timeRangeStart } from "../../filter-settings";
 // Portable semantics adapted from Agent Session Deck's session-catalog.cjs.
 import type { Session, Status } from "./protocol";
 
@@ -40,22 +41,20 @@ export function visibleSessions(
   now: number,
 ): Session[] {
   return rows.filter((row) => {
-    if (filter !== "all" && row.status !== filter) return false;
-    if (row.status === "error" && row.unread === true) return true;
+    if (filter !== "all" && row.status !== filter && !(filter === "waiting" && row.botNeedsYou === true)) return false;
+    if (row.botNeedsYou === true || (row.status === "error" && row.unread === true)) return true;
     if (!["done", "idle", "error"].includes(row.status)) return true;
     if (completed === "all") return true;
     if (completed === "hide") return false;
-    const start = new Date(now);
-    start.setHours(0, 0, 0, 0);
-    const threshold = completed === "today" ? start.getTime() : now - Number(completed) * 60_000;
-    return row.stateChangedAt > 0 && row.stateChangedAt <= now && row.stateChangedAt >= threshold;
+    const threshold = timeRangeStart(completed, now);
+    return threshold !== null && row.stateChangedAt > 0 && row.stateChangedAt <= now && row.stateChangedAt >= threshold;
   });
 }
 export function counts(rows: Session[]) {
   const count = (status: Status) => rows.filter((row) => row.status === status).length;
   return {
     working: count("working"),
-    waiting: count("waiting"),
+    waiting: rows.filter((row) => row.status === "waiting" || row.botNeedsYou === true).length,
     done: count("done"),
     error: count("error"),
   };

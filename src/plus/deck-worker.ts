@@ -50,6 +50,7 @@ export function createDeckWorker(createAdapter: (orca: OrcaWorkerApi) => PlusDec
         : true;
       if (disposed) return;
       const c = counts(snapshot.sessions);
+      c.waiting += snapshot.sessions.filter(row => row.status !== "waiting" && "botNeedsYou" in row && row.botNeedsYou === true).length;
       try {
         await orca.host.call("statusBar.update", {
           id: "sessions",
@@ -60,11 +61,9 @@ export function createDeckWorker(createAdapter: (orca: OrcaWorkerApi) => PlusDec
             ? "danger"
             : c.waiting
               ? "warning"
-              : c.error
-                ? "danger"
-                : c.working
-                  ? "accent"
-                  : "neutral",
+              : c.working
+                ? "accent"
+                : "neutral",
           tooltip: snapshot.error ?? "Session Deck Plus — counts of Orca conversations; failed sessions are not plugin errors.",
           visible,
         });

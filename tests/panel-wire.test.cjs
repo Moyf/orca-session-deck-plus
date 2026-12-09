@@ -94,7 +94,7 @@ test('Plus uses only approved native inventory, distinguishes failed sessions fr
   const healthy = await get();
   assert.equal(healthy.error,null);
   assert.equal(statuses.at(-1).text,'Sessions 1 working · 1 fail');
-  assert.equal(statuses.at(-1).tone,'danger');
+  assert.equal(statuses.at(-1).tone,'accent');
 
   const signal = new AbortController().signal;
   const avatar = id => handlers.get('deck.avatar')({id},{signal});
@@ -108,6 +108,7 @@ test('Plus uses only approved native inventory, distinguishes failed sessions fr
   assert.ok(!offline.error.includes('private error detail'));
   assert.ok(offline.sessions.every(row=>row.status==='offline'));
   assert.equal(statuses.at(-1).text,'Session Deck Plus offline');
+  assert.equal(statuses.at(-1).tone,'danger');
   assert.equal(statuses.at(-1).tooltip,offline.error);
   assert.equal(statuses.at(-1).visible,false);
   const click = await handlers.get('deck.open')({id:healthy.sessions[0].id},{signal:new AbortController().signal});
@@ -122,4 +123,24 @@ test('Plus uses only approved native inventory, distinguishes failed sessions fr
   assert.match((await get()).error,/needs Orca permission/);
   assert.equal(readCount,beforeRevoked);
   assert.ok(calls.every(name=>['statusBar.update','workspace.readContext'].includes(name)));
+});
+
+test('worker status counts native attention once, preserves working, and keeps fail-only neutral', async t => {
+  enableTypeScriptImports(t);
+  const { createDeckWorker } = await import('../src/plus/deck-worker.ts');
+  const handlers = new Map(), status = [];
+  let rows = [{id:'1',status:'working',botNeedsYou:true},{id:'2',status:'waiting',botNeedsYou:true},{id:'3',status:'error'}];
+  const worker = createDeckWorker(() => ({
+    async inventory(){ return {sessions:rows,focusedWorkspaceId:null,relations:[],warnings:[]}; }
+  }));
+  worker.activate({grantedCapabilities:[],events:{on:()=>({dispose(){}})},commands:{register(){}},
+    panels:{handle:(name,handler)=>handlers.set(name,handler),post(){}},
+    host:{async call(name,value){ if(name==='statusBar.update')status.push(value); }}});
+  t.after(worker.deactivate);
+  const refresh = () => handlers.get('deck.get')({refresh:true});
+  assert.equal((await refresh()).sessions[0].botNeedsYou,true);
+  assert.equal(status.at(-1).text,'Sessions 1 working · 2 waiting · 1 fail');
+  assert.equal(status.at(-1).tone,'warning');
+  rows = [{id:'3',status:'error',botNeedsYou:null}];
+  await refresh(); assert.equal(status.at(-1).text,'Sessions 0 working · 1 fail'); assert.equal(status.at(-1).tone,'neutral');
 });

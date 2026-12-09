@@ -18,6 +18,14 @@ jobs:
           ref: ${{ steps.pin.outputs.sha }}
           path: upstream
           persist-credentials: false
+      - id: settings
+        run: node -e "const p=require('./shared-settings.lock.json').commit;if(!/^[0-9a-f]{40}$/.test(p))process.exit(1);require('node:fs').appendFileSync(process.env.GITHUB_OUTPUT,'sha='+p+'\n')"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: Moyf/orca-session-deck
+          ref: ${{ steps.settings.outputs.sha }}
+          path: settings-upstream
+          persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: Moyf/orca-session-deck
@@ -27,8 +35,11 @@ jobs:
       - run: |
           node scripts/shared-core.mjs verify
           node scripts/shared-core.mjs sync upstream "$(git -C upstream rev-parse HEAD)"
+          node scripts/shared-settings.mjs verify
+          node scripts/shared-settings.mjs sync settings-upstream "$(git -C settings-upstream rev-parse HEAD)"
           node scripts/panel.mjs --check
           node scripts/panel.mjs --verify-source classic-upstream
           node scripts/plus-worker.mjs --check
-          git diff --exit-code -- shared-core.lock.json src
+          git diff --exit-code -- shared-core.lock.json shared-settings.lock.json src
+          git ls-files --error-unmatch src/filter-settings.ts
           node --test tests/*.test.cjs scripts/bot-title-metadata.test.mjs

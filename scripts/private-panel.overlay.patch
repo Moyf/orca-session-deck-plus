@@ -1,0 +1,207 @@
+diff --git a/src/dots.css b/src/dots.css
+index df829d1..256581c 100644
+--- a/src/dots.css
++++ b/src/dots.css
+@@ -24 +24,2 @@ header:has(#refresh[data-state="failed"]) #refresh-status { color: var(--orca-de
+-#filters { display: flex; flex-shrink: 0; flex-direction: column; gap: 8px; margin: 4px 0 0; padding-bottom: 8px; border-bottom: 1px solid var(--orca-border, GrayText); font-size: 12px; }
++#filters { display: flex; flex-shrink: 0; flex-direction: column; gap: 8px; margin: 4px 0 0; padding-bottom: 8px; border-bottom: 0; font-size: 12px; }
++#settings-options:not([hidden]) { padding-bottom: 8px; border-bottom: 1px solid var(--orca-border, GrayText); }
+@@ -28,2 +29,2 @@ header:has(#refresh[data-state="failed"]) #refresh-status { color: var(--orca-de
+-.bot-filters { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px 12px; min-inline-size: 0; margin: 3px 0 0; padding: 5px 0 0; border: 0; border-top: 1px solid var(--orca-border, GrayText); }
+-.bot-filters legend { padding: 0 6px 0 0; color: var(--orca-muted-foreground, GrayText); }
++.settings-group { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px 12px; min-inline-size: 0; margin: 3px 0 0; padding: 5px 0 0; border: 0; border-top: 1px solid var(--orca-border, GrayText); }
++.settings-group legend { padding: 0 6px 0 0; color: var(--orca-muted-foreground, GrayText); }
+@@ -64,3 +65,3 @@ header:has(#refresh[data-state="failed"]) #refresh-status { color: var(--orca-de
+-  width: 9px;
+-  height: 8px;
+-  background: #e99598;
++  width: 7px;
++  height: 6px;
++  background: #e6797d;
+@@ -125,0 +127,2 @@ header:has(#refresh[data-state="failed"]) #refresh-status { color: var(--orca-de
++
++#search-slot { flex: 1 1 100%; min-width: 0; }
+diff --git a/src/dots.html b/src/dots.html
+index 46bc18b..4e040ad 100644
+--- a/src/dots.html
++++ b/src/dots.html
+@@ -25 +24,0 @@
+-      <input id="search" type="search" aria-label="Find sessions" placeholder="Find sessions">
+@@ -27,18 +26,9 @@
+-        <label>State <select id="state">
+-          <option value="all">All</option><option value="working">Working</option><option value="waiting">Waiting</option>
+-          <option value="done">Done</option><option value="error">Error</option><option value="idle">Idle</option>
+-          <option value="offline">Offline</option><option value="unknown">Unknown</option>
+-        </select></label>
+-        <label>Completed in <select id="completed" title="How far back to show completed sessions">
+-          <option value="hide">Hidden</option><option value="30">30 minutes</option><option value="60" selected>1 hour</option>
+-          <option value="180">3 hours</option><option value="360">6 hours</option><option value="today">Today</option>
+-          <option value="4320">3 days</option><option value="all">All</option>
+-        </select></label>
+-        <label>Layout <select id="layout">
+-          <option value="flow">Flow</option><option value="grid">Equal columns</option>
+-        </select></label>
+-        <label>Sort by <select id="sort" title="Sessions without a timestamp appear last in time-based sorts.">
+-          <option value="default">Default</option><option value="message">Last message</option>
+-          <option value="created">Creation time</option><option value="name">Name A–Z</option>
+-        </select></label>
+-        <div class="filter-options">
++        <fieldset class="settings-group">
++          <legend>Display</legend>
++          <label>Layout <select id="layout">
++            <option value="flow">Flow</option><option value="grid">Equal columns</option>
++          </select></label>
++          <label>Sort by <select id="sort" title="Sessions without a timestamp appear last in time-based sorts.">
++            <option value="default">Default</option><option value="message">Last message</option>
++            <option value="created">Creation time</option><option value="name">Name A–Z</option>
++          </select></label>
+@@ -47,4 +37,14 @@
+-        </div>
+-        <fieldset class="bot-filters">
+-          <legend>Bot filters</legend>
+-          <label><input id="hide-sleeping-bots" type="checkbox"> Hide sleeping bots</label>
++        </fieldset>
++        <fieldset class="settings-group">
++          <legend>Filters</legend>
++          <label>State <select id="state">
++            <option value="all">All</option><option value="working">Working</option><option value="waiting">Waiting</option>
++            <option value="done">Done</option><option value="error">Error</option><option value="idle">Idle</option>
++            <option value="offline">Offline</option><option value="unknown">Unknown</option>
++          </select></label>
++          <label>Time range <select id="completed" title="Time range for completed sessions and inactive bots">
++            <option value="hide">Hidden</option><option value="30">30 minutes</option><option value="60" selected>1 hour</option>
++            <option value="180">3 hours</option><option value="360">6 hours</option><option value="today">Today</option>
++            <option value="4320">3 days</option><option value="all">All</option>
++          </select></label>
++          <label><input id="hide-inactive-bots" type="checkbox" title="Uses Time range; All or Hidden disables time-based hiding"> Hide inactive bots</label>
+@@ -52 +52 @@
+-          <label><input id="hide-sleeping-workers" type="checkbox"> Hide sleeping workers</label>
++          <label><input id="hide-sleeping-workers" type="checkbox"> Hide inactive worker workspaces</label>
+@@ -54,0 +55 @@
++      <input id="search" type="search" aria-label="Find sessions" placeholder="Find sessions">
+diff --git a/src/dots.ts b/src/dots.ts
+index 4bbcf86..bdc0892 100644
+--- a/src/dots.ts
++++ b/src/dots.ts
+@@ -4,0 +5 @@ import { curve, incident, lightTitle, readControls, sortSessions } from "./light
++import { inactiveBotRows } from "./inactive-bots";
+@@ -28 +29 @@ const showConnections = element("show-connections", "input");
+-const hideSleepingBots = element("hide-sleeping-bots", "input");
++const hideInactiveBots = element("hide-inactive-bots", "input");
+@@ -47,0 +49,3 @@ let currentSessionId: string | null = null;
++let currentKnown = false;
++let currentResolved = false;
++let lastHiddenBots: { window: string; ids: Set<string> } | null = null;
+@@ -114 +118 @@ function showTooltip(light: Light) {
+-  tooltip.textContent = `[${context}] ${row.title}\n${statusLabel[row.status]} / ${unread}\n${action}`;
++  tooltip.textContent = `[${context}] ${row.title}\n${row.botNeedsYou ? (row.status === "working" ? "Needs you · Working" : "Needs you") : statusLabel[row.status]} / ${unread}\n${action}`;
+@@ -139 +143 @@ async function readCurrentSession() {
+-  if (panelClosed || document.hidden || currentRequestPending) return;
++  if (panelClosed || document.hidden || currentRequestPending || snapshot?.error) return;
+@@ -140,0 +145 @@ async function readCurrentSession() {
++  const requestedSnapshot = snapshot;
+@@ -141,0 +147 @@ async function readCurrentSession() {
++  let known = false;
+@@ -143,0 +150 @@ async function readCurrentSession() {
++    known = id !== null;
+@@ -146 +153,6 @@ async function readCurrentSession() {
+-  if (panelClosed || id === currentSessionId) return;
++  if (panelClosed || snapshot?.error) return;
++  if (snapshot !== requestedSnapshot) { void readCurrentSession(); return; }
++  const firstResolution = !currentResolved;
++  currentResolved = true;
++  if (!firstResolution && id === currentSessionId && known === currentKnown) return;
++  currentKnown = known;
+@@ -151,0 +164 @@ async function readCurrentSession() {
++  if (hideInactiveBots.checked) render();
+@@ -211,0 +225,12 @@ function render() {
++  const filtering = hideInactiveBots.checked && !["all", "hide"].includes(completed.value);
++  // Keep the last display until the first active-session lookup settles.
++  if (filtering && !currentResolved && !snapshot.error) return;
++  let hiddenBots = new Set<string>();
++  if (filtering && !snapshot.error && currentKnown) {
++    hiddenBots = inactiveBotRows(snapshot.sessions, snapshot.relations || [], completed.value, Date.now(), currentSessionId);
++    lastHiddenBots = { window: completed.value, ids: hiddenBots };
++  } else if (filtering && snapshot.error && lastHiddenBots?.window === completed.value) {
++    hiddenBots = lastHiddenBots.ids;
++  } else {
++    lastHiddenBots = null;
++  }
+@@ -214,2 +239,2 @@ function render() {
+-    .filter(row => !(hideSleepingBots.checked && row.sleepingBot) &&
+-      !(hidePausedBots.checked && row.pausedBot) && !(hideSleepingWorkers.checked && row.sleepingWorker))
++    .filter(row => !hiddenBots.has(row.id))
++    .filter(row => !(hidePausedBots.checked && row.pausedBot && row.botNeedsYou !== true && row.botNeedsYou !== null) && !(hideSleepingWorkers.checked && row.sleepingWorker))
+@@ -269 +294 @@ function render() {
+-    light.button.dataset.state = row.status;
++    light.button.dataset.state = row.botNeedsYou ? "waiting" : row.status;
+@@ -272 +297 @@ function render() {
+-    light.button.setAttribute("aria-label", `${lightTitle(row)} — ${statusLabel[row.status]}${row.unread === true ? " · Unread" : row.unread === false ? " · Read" : " · Unread unknown"}`);
++    light.button.setAttribute("aria-label", `${lightTitle(row)} — ${row.botNeedsYou ? (row.status === "working" ? "Needs you · Working" : "Needs you") : statusLabel[row.status]}${row.unread === true ? " · Unread" : row.unread === false ? " · Read" : " · Unread unknown"}`);
+@@ -353 +378 @@ try {
+-  hideSleepingBots.checked = saved.hideSleepingBots;
++  hideInactiveBots.checked = saved.hideInactiveBots;
+@@ -360 +385 @@ filters.addEventListener("input", () => {
+-    hideSleepingBots: hideSleepingBots.checked, hidePausedBots: hidePausedBots.checked,
++    hideInactiveBots: hideInactiveBots.checked, hidePausedBots: hidePausedBots.checked,
+diff --git a/src/inactive-bots.ts b/src/inactive-bots.ts
+new file mode 100644
+index 0000000..c9a1c59
+--- /dev/null
++++ b/src/inactive-bots.ts
+@@ -0,0 +1,33 @@
++import type { Relation, Session } from "./protocol";
++
++// Only exact roster/chat ownership and exact dispatch parent edges count.
++export function inactiveBotRows(rows: Session[], links: Relation[], window: string, now: number, current: string | null): Set<string> {
++  let threshold: number;
++  if (window === "today") {
++    const start = new Date(now); start.setHours(0, 0, 0, 0); threshold = start.getTime();
++  } else if (["30", "60", "180", "360", "4320"].includes(window)) {
++    threshold = now - Number(window) * 60_000;
++  } else return new Set();
++  const result = new Set<string>();
++  const groups = new Map<string, Session[]>();
++  for (const row of rows) if (row.botHome && row.botId) groups.set(row.botId, [...(groups.get(row.botId) || []), row]);
++  for (const bots of groups.values()) {
++    if (rows.some(row => row.botHome && bots.some(bot => bot.workspaceId === row.workspaceId) && !row.botId)) continue;
++    const attached = new Set(bots.map(row => row.id));
++    let changed = true;
++    while (changed) {
++      changed = false;
++      for (const edge of links) if (edge.kind === "parent" && attached.has(edge.from) && !attached.has(edge.to)) {
++        const incoming = links.filter(link => link.kind === "parent" && link.to === edge.to);
++        if (incoming.length === 1 && rows.some(row => row.id === edge.to && !row.botHome)) { attached.add(edge.to); changed = true; }
++      }
++    }
++    const associated = rows.filter(row => attached.has(row.id));
++    if (associated.some(row => row.id === current || (row.botHome && row.botId && row.botNeedsYou !== false) || row.unread !== false ||
++      !["done", "idle", "error"].includes(row.status) ||
++      typeof row.lastMessageAt !== "number" || !Number.isFinite(row.lastMessageAt) ||
++      row.lastMessageAt <= 0 || row.lastMessageAt > now || row.lastMessageAt >= threshold)) continue;
++    for (const row of bots) result.add(row.id);
++  }
++  return result;
++}
+diff --git a/src/light-visuals.ts b/src/light-visuals.ts
+index 774338b..d999d49 100644
+--- a/src/light-visuals.ts
++++ b/src/light-visuals.ts
+@@ -9 +9 @@ export const DEFAULT_CONTROLS = {
+-  hideSleepingBots: false, hidePausedBots: false, hideSleepingWorkers: false,
++  hidePausedBots: false, hideSleepingWorkers: false, hideInactiveBots: false,
+@@ -18 +18 @@ export function readControls(value: unknown): typeof DEFAULT_CONTROLS {
+-    hideSleepingBots: saved.hideSleepingBots === true,
++    hideInactiveBots: saved.hideInactiveBots === true,
+diff --git a/src/model.ts b/src/model.ts
+index 3820b75..c14eb98 100644
+--- a/src/model.ts
++++ b/src/model.ts
+@@ -43,2 +43,2 @@ export function visibleSessions(
+-    if (filter !== "all" && row.status !== filter) return false;
+-    if (row.status === "error" && row.unread === true) return true;
++    if (filter !== "all" && row.status !== filter && !(filter === "waiting" && row.botNeedsYou === true)) return false;
++    if (row.botNeedsYou === true || (row.status === "error" && row.unread === true)) return true;
+@@ -58 +58 @@ export function counts(rows: Session[]) {
+-    waiting: count("waiting"),
++    waiting: rows.filter((row) => row.status === "waiting" || row.botNeedsYou === true).length,
