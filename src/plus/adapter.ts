@@ -36,7 +36,7 @@ export function createPlusAdapter(orca: OrcaWorkerApi, overrides: Partial<Helper
           const data = await native.inventory();
           const context = await orca.host.call("workspace.readContext").catch(() => null);
           // A cached panel click must never be rebound to a restarted runtime or replaced tab.
-          const ids = new Map(data.sessions.map(row => [row.id, JSON.stringify(["plus/local", row.runtimeId, row.id, row.sessionId, row.tabId, row.terminalId])]));
+          const ids = new Map(data.sessions.map(row => [row.id, JSON.stringify(["plus/local", row.runtimeId, row.id, row.sessionId, row.tabId, row.terminalId, ...("botTargetKey" in row ? [row.botTargetKey] : [])])]));
           usingNative = true;
           return { ...data, focusedWorkspaceId: context?.workspaceId ?? null,
             sessions: data.sessions.map(row => ({ ...row, id: ids.get(row.id)! })),

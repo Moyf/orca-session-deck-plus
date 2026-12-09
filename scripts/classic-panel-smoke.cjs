@@ -50,6 +50,13 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     await page.route('**/bot-layout.local.json', async route => { await layoutReady; await route.continue(); });
     await page.goto(`http://127.0.0.1:${server.address().port}`);
     await page.locator('[data-id="unread"]').waitFor();
+    assert.equal(await page.locator('[data-id="unread"]').evaluate(node => getComputedStyle(node).userSelect), 'none');
+    await page.locator('#search').fill('unread');
+    assert.deepEqual(await page.locator('#search').evaluate(input => {
+      input.select();
+      return [input.selectionStart, input.selectionEnd];
+    }), [0, 6]);
+    await page.locator('#search').fill('');
     const settings = page.getByRole('button', { name: 'Settings' });
     assert.equal(await page.locator('#settings-options').isVisible(), false);
     assert.equal(await page.locator('#search').isVisible(), true);

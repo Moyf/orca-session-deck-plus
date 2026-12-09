@@ -16,9 +16,22 @@ function replaceOne(text, old, replacement) {
 }
 function render(name, source) {
   if (name === 'dots.html') return source.replaceAll('Session Deck', 'Session Deck Plus');
+  if (name === 'dots.css') return replaceOne(source, '.light-button { --light:',
+    '.light-button { user-select: none; --light:');
   if (name !== 'dots.ts') return source;
   source = replaceOne(source, '{ id: row.id }, { signal: request.controller.signal, timeoutMs: 30000 }',
     '{ id: row.id, reviewTurn: row.stateChangedAt }, { signal: request.controller.signal, timeoutMs: 30000 }');
+  source = replaceOne(source, 'async function readDeck(force: boolean) {',
+    'function requestFailure(error: unknown, fallback: string): string {\n' +
+    '  const code = (error as { code?: unknown } | null)?.code;\n' +
+    '  if (code === "timeout") return fallback + " Orca timed out; refresh to check the current state.";\n' +
+    '  if (code === "unavailable" || code === "unknown_method") return fallback + " The Orca worker is unavailable (" + code + ").";\n' +
+    '  return fallback + (typeof code === "string" && /^[a-z_]{1,32}$/.test(code) ? " (" + code + ")" : "");\n' +
+    '}\nasync function readDeck(force: boolean) {');
+  source = replaceOne(source, '  } catch {\n    if (revision === requestedAt) {\n      noticeError = "Session Deck worker unavailable.";',
+    '  } catch (error) {\n    if (revision === requestedAt) {\n      noticeError = requestFailure(error, "Could not load the session list.");');
+  source = replaceOne(source, '  } catch {\n    if (pendingOpen !== request || panelClosed) return;\n    feedback.textContent = "Navigation was not confirmed.";',
+    '  } catch (error) {\n    if (pendingOpen !== request || panelClosed) return;\n    feedback.textContent = requestFailure(error, "Navigation was not confirmed.");');
   return replaceOne(source, '    ? "Click to focus this terminal" : row.tabId ? "Click to activate this tab" : "Tab activation unavailable";',
     '    ? "Click to focus this terminal" : row.navigation === "bot" ? "Click to request Bot chat focus"\n' +
     '      : row.navigation === "workspace" || snapshot?.hostApiOnly ? "Click to open the workspace; select the chat in Orca"\n' +

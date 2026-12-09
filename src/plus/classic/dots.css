@@ -46,7 +46,7 @@ header:has(#refresh[data-state="failed"]) #refresh-status { color: var(--orca-de
 #bots h2 { margin: 0 0 3px 3px; font-size: 11px; font-weight: 500; color: var(--orca-muted-foreground, GrayText); }
 #deck, #bot-deck { position: relative; display: flex; flex-wrap: wrap; align-content: start; gap: 2px; }
 #board[data-layout="grid"] :is(#deck, #bot-deck):not(.hide-names) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 120px), 1fr)); }
-.light-button { --light: #acacac; min-width: 32px; max-width: 100%; height: 32px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 6px; }
+.light-button { user-select: none; --light: #acacac; min-width: 32px; max-width: 100%; height: 32px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 6px; }
 /* Short titles keep their natural width; at typical sidebar widths, two long titles can share a row. */
 #board:not([data-layout="grid"]) :is(#deck, #bot-deck):not(.hide-names) .light-button { max-width: min(100%, 208px, max(128px, calc(50% - 1px))); }
 .hide-names .light-button { width: 32px; justify-content: center; padding: 0; }
