@@ -1,0 +1,26 @@
+name: Verify Plus
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - id: pin
+        run: node -e "const p=require('./shared-core.lock.json').commit;if(!/^[0-9a-f]{40}$/.test(p))process.exit(1);require('node:fs').appendFileSync(process.env.GITHUB_OUTPUT,'sha='+p+'\n')"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: Moyf/orca-session-deck
+          ref: ${{ steps.pin.outputs.sha }}
+          path: upstream
+          persist-credentials: false
+      - run: |
+          node scripts/shared-core.mjs verify
+          node scripts/shared-core.mjs sync upstream "$(git -C upstream rev-parse HEAD)"
+          node scripts/panel.mjs --check
+          git diff --exit-code -- shared-core.lock.json src
+          node --test tests/plus.test.cjs

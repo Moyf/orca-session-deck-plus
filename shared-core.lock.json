@@ -1,0 +1,20 @@
+{
+  "repository": "Moyf/orca-session-deck",
+  "commit": "c4d90d13c8a2e9d28b158a669052ff7afdfa57f8",
+  "files": {
+    "src/bot-layout.ts": "a0526e79941a20c29987b8f782d9496a64547d5725990bf0a7eef4bfa6041b1a",
+    "src/deck-adapter.ts": "a616a0bd815632341b99cd669be6e2073843dd508d93db3043955a2cd1f2acf1",
+    "src/deck-worker.ts": "ce53505c2d9f76b4797bac598e22237710752fe68b83e10a8144905ab15132ef",
+    "src/directory-adapter.ts": "d7d55a43fc36c7d18745e72f518be479af17e296d5efb9a8577059dd95ac68e7",
+    "src/dots.css": "f4ec9118a8ca0909fa162169d7dfd811d3af8931fb5a6d3556675dc2b730861e",
+    "src/dots.html": "878b41fea12a908cd57c3b901d88fd05f703a3257f23e680c002978262aa6a4a",
+    "src/dots.ts": "4e1d0cd1af6bb8903c84998720b46903d9e7f65e6848557e6a0921c86b646fb2",
+    "src/inactive-bots.ts": "7927c7d1e12e1201f1b380d069c3313da9e19b100e10e0803ff27e7e834b88a6",
+    "src/inventory-view.ts": "2e765cd8cdd069a8bad1aa16e5eae0b68d747ec53a0405e1d5cc07806ee41d4d",
+    "src/light-visuals.ts": "c006c162ead7460094f4d364cdaab6923d44614aa2a408c76293665b52f8a4c2",
+    "src/model.ts": "d8b28b80688c2c894e6b6de877411226bc202db6dc63edb439d06e3383709059",
+    "src/protocol.ts": "1f8204923e2b59d5475bed365ad69ce489b616496d806b04f96a72540ff5f533",
+    "src/session-timestamps.cjs": "c9567cfb768b9884a3546120d176242a4ab7456d53671839f35e8b3e0f2a8f4d",
+    "src/session-timestamps.d.cts": "d8b167f2abbb8ec4b17cec2408dabdfe2bf307aa08bce5fcc18364d9d64a0f08"
+  }
+}

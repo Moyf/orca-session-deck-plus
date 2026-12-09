@@ -1,0 +1,90 @@
+{
+  "manifestVersion": 2,
+  "id": "session-deck-plus",
+  "name": "Session Deck Plus",
+  "version": "0.1.0",
+  "description": "Manual-install Session Deck. Optional local chat titles and exact-target Bot navigation through Orca's desktop CLI.",
+  "repository": "https://github.com/Moyf/orca-session-deck-plus",
+  "engines": {
+    "orca": ">=1.4.297"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "commands": [
+      {
+        "id": "refresh",
+        "title": "Session Deck Plus: Refresh sessions"
+      },
+      {
+        "id": "toggle-sidebar",
+        "title": "Session Deck Plus: Toggle right sidebar",
+        "action": "sidebar.right.toggle"
+      }
+    ],
+    "settings": [
+      {
+        "key": "showStatusBar",
+        "title": "Show status bar item",
+        "description": "Show Session Deck’s working and waiting counts in Orca’s status bar.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "enablePlusMetadata",
+        "type": "boolean",
+        "default": true,
+        "title": "Local session enhancements (Plus)",
+        "description": "Read local chat IDs, user-set titles and Bot home IDs to enable precise Bot targeting. Disable to use the basic public inventory and navigation. No chat bodies or private connection credentials are read."
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "sessions",
+        "text": "Sessions …",
+        "icon": "activity",
+        "command": "toggle-sidebar",
+        "tooltip": "Session Deck Plus — toggle the right sidebar"
+      }
+    ],
+    "events": [
+      {
+        "on": "agent.status.changed"
+      },
+      {
+        "on": "workspace.changed"
+      },
+      {
+        "on": "workspace.created"
+      },
+      {
+        "on": "workspace.removed"
+      }
+    ],
+    "panels": [
+      {
+        "id": "session-deck-plus",
+        "title": "Session Deck Plus",
+        "icon": "lightbulb",
+        "entry": "src/dots-plus.html",
+        "ui": "html"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "workspace:write"
+    },
+    {
+      "kind": "settings:own"
+    }
+  ],
+  "license": "MIT"
+}
