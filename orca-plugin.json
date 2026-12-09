@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "session-deck-plus",
   "name": "Session Deck Plus",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Full classic Session Deck for manual installation. Windows desktop enhancement; not an Orca catalog release.",
   "repository": "https://github.com/Moyf/orca-session-deck-plus",
   "engines": {
