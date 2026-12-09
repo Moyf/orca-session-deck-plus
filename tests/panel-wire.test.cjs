@@ -93,7 +93,7 @@ test('Plus uses only approved native inventory, distinguishes failed sessions fr
   const get = () => handlers.get('deck.get')({refresh:true});
   const healthy = await get();
   assert.equal(healthy.error,null);
-  assert.equal(statuses.at(-1).text,'Sessions 1 working · 1 failed session');
+  assert.equal(statuses.at(-1).text,'Sessions 1 working · 1 fail');
   assert.equal(statuses.at(-1).tone,'danger');
 
   const signal = new AbortController().signal;

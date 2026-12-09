@@ -55,7 +55,7 @@ export function createDeckWorker(createAdapter: (orca: OrcaWorkerApi) => PlusDec
           id: "sessions",
           text: snapshot.error
             ? "Session Deck Plus offline"
-            : `Sessions ${c.working} working${c.waiting ? ` · ${c.waiting} waiting` : ""}${c.error ? ` · ${c.error} failed session${c.error === 1 ? "" : "s"}` : ""}`,
+            : `Sessions ${c.working} working${c.waiting ? ` · ${c.waiting} waiting` : ""}${c.error ? ` · ${c.error} fail${c.error === 1 ? "" : "s"}` : ""}`,
           tone: snapshot.error
             ? "danger"
             : c.waiting
