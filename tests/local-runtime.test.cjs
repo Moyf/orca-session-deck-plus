@@ -331,3 +331,55 @@ test('listed local Bot side chat without an existing tab can be restored exactly
     assert.equal(marked, mode === 'ok' ? 1 : 0, mode);
   }
 });
+
+test('local canonical Bot portrait uses only the owner avatar RPC, deduplicated by uploaded revision', async () => {
+  const base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+  const bot = {id:'the-bot', hostId:'local', folderWorkspaceId:'demo', name:'Fixture', avatar:'upload:one', avatarRevision:1};
+  let assets = 0;
+  let workspaces = [{ ...workspace, botHome:true, bot:bot.name }];
+  let roster = [bot];
+  const runtime = createLocalRuntime(async () => ({metadata:{runtimeId:'fixture-host'},read:async (method, input) => {
+    switch(method) {
+      case 'worktree.ps':return {worktrees:workspaces};
+      case 'session.tabs.listAll':return tabs;
+      case 'bots.list':return {bots:roster};
+      case 'bots.chats':return {bot:bot.name,chats:[{id:'root',home:true,closed:false}]};
+      case 'agent.show':return {kind:'chat',orcaSessionId:'root',places:[{hostId:'local',worktreeId:workspace.worktreeId,paneKey:pane}]};
+      case 'bots.avatar.read':
+        assert.deepEqual(input,{botId:bot.id});
+        assets++;
+        return {png:base64};
+      default: return {};
+    }
+  }}));
+  let row = (await runtime.inventory()).sessions[0];
+  assert.match(row.botAvatarKey,/^[a-f0-9]{64}$/);
+  assert.equal(JSON.stringify(row).includes(base64),false);
+  assert.deepEqual(await Promise.all([runtime.avatar(row),runtime.avatar(row)]),Array(2).fill('data:image/png;base64,' + base64));
+  assert.equal(await runtime.avatar({...row, sessionId:'other'}),null);
+  assert.equal(await runtime.avatar({...row, workspaceId:'folder:other'}),null);
+  assert.equal(assets,1);
+  const prior = row;
+  bot.avatarRevision++;
+  row = (await runtime.inventory()).sessions[0];
+  assert.notEqual(prior.botAvatarKey,row.botAvatarKey);
+  assert.equal(await runtime.avatar(prior),null);
+  await runtime.avatar(row);
+  assert.equal(assets,2);
+  roster = [{...bot,hostId:'ssh:remote'}];
+  row = (await runtime.inventory()).sessions[0];
+  assert.equal(row.botAvatarKey,undefined);
+  assert.equal(await runtime.avatar(row),null);
+  assert.equal(assets,2);
+});
+
+test('PNG projection rejects path/URL, invalid signature/base64 and oversize dimension or payload', () => {
+  const {pngSource} = require('../src/plus/bot-avatar.cjs');
+  const data = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64');
+  const valid=data.toString('base64');
+  assert.equal(pngSource(valid),'data:image/png;base64,' + valid);
+  for(const rejected of ['https://example.com/a.png','C:\\profile\\avatar.png', valid.slice(0,-4), 'Z'.repeat(875000)]) assert.equal(pngSource(rejected),null);
+  data.writeUInt32BE(65535,16);
+  data.writeUInt32BE(65535,20);
+  assert.equal(pngSource(data.toString('base64')),null);
+});

@@ -1,6 +1,7 @@
 // Inventory and navigation from Moyf/orca-session-deck v0.1.3 (MIT).
 // Transport intentionally scoped to Session Deck Plus; never shared with the catalog edition.
 const { connectLocal } = require('./local-connection.cjs');
+const { avatarKey, createBotAvatarCache } = require('./bot-avatar.cjs');
 const { readSessionTimestamps } = require('./native-timestamps.cjs');
 
 const bare = value => String(value || '').replace(/^orca_session_id:/, '');
@@ -146,6 +147,8 @@ function projectBotFilters(rows, workspaces, snapshots, bots) {
 }
 
 function createLocalRuntime(connect, timing = {}) {
+  const avatarCache = createBotAvatarCache();
+  let avatarTargets = new Map();
   const now = timing.now || Date.now;
   const pause = timing.pause || ((signal) => new Promise(resolve => {
     const finish = () => { clearTimeout(timer); signal?.removeEventListener('abort', finish); resolve(); };
@@ -173,7 +176,29 @@ function createLocalRuntime(connect, timing = {}) {
       });
       return matches.length === 1 ? matches[0].id : null;
     },
+    async avatar(row) {
+      const targets = avatarTargets;
+      const target = targets.get(row.botAvatarKey);
+      if (!target || target.runtimeId !== row.runtimeId || target.workspaceId !== row.workspaceId ||
+          row.hostId !== 'local' || row.status === 'offline' || !row.botHome ||
+          !target.sessions.has(row.sessionId)) return null;
+      try {
+        const { metadata, read } = await connection();
+        if (metadata.runtimeId !== target.runtimeId) return null;
+        const src = await avatarCache(JSON.stringify([target.runtimeId, row.botAvatarKey]), async () => {
+          const roster = (await read('bots.list', undefined, 3000)).bots;
+          const exact = roster.filter(bot => bot.id === target.botId);
+          if (exact.length !== 1 || exact[0].hostId !== 'local' ||
+              'folder:' + exact[0].folderWorkspaceId !== target.workspaceId ||
+              avatarKey(exact[0]) !== row.botAvatarKey) return null;
+          return read('bots.avatar.read', { botId: target.botId }, 3000);
+        });
+        return targets === avatarTargets ? src : null;
+      } catch { return null; }
+    },
     async inventory() {
+      const targets = new Map();
+      avatarTargets = targets;
       const { metadata, read } = await connection();
       const [inventory, tabs, contexts, marks, roster] = await Promise.all([
         read('worktree.ps', { limit: 10000 }), read('session.tabs.listAll'),
@@ -193,7 +218,15 @@ function createLocalRuntime(connect, timing = {}) {
         try {
           const [chats, shown] = await Promise.all([chatLists.get(bot.id),
             read('agent.show', { id: `orca_session_id:${row.sessionId}` })]);
-          return annotateBotHome(row, bot, chats, shown);
+          const verified = annotateBotHome(row, bot, chats, shown);
+          const key = verified.botTargetKey && avatarKey(bot);
+          if (!key) return verified;
+          const target = targets.get(key) || {
+            runtimeId: metadata.runtimeId, workspaceId: row.workspaceId, botId: bot.id, sessions: new Set()
+          };
+          target.sessions.add(row.sessionId);
+          targets.set(key, target);
+          return { ...verified, botAvatarKey: key };
         } catch { return row; }
       };
       // Bound metadata fanout in large workspaces. Never spawn one connection per row at once.

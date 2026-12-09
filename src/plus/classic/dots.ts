@@ -1,3 +1,4 @@
+import { automaticAvatar } from "./automatic-avatar";
 import { visibleSessions } from "./model";
 import type { Relation, Session, Snapshot } from "./protocol";
 import { botAvatar, labelBotSession, readBotLayout, resolveLinks, splitLights, type BotLayout } from "./bot-layout";
@@ -253,14 +254,18 @@ function render() {
     // image even when this lamp already exists (including late layout/refresh).
     const sources = new Set(botLayout.filter(bot => bot.homeWorkspaceId === row.workspaceId)
       .map(bot => botAvatar(bot.avatar)).filter((source): source is string => !!source));
-    const source = isBot && sources.size === 1 ? [...sources][0] : null;
+    const automatic = isBot ? automaticAvatar(row, () => { if (!panelClosed) render(); }) : null;
+    const manual = isBot && sources.size === 1 ? [...sources][0] : null;
+    const source = automatic ?? manual;
     const previous = light.lamp.querySelector("img");
     if (!source) previous?.remove();
     else if (!previous || previous.getAttribute("src") !== source) {
       previous?.remove();
       const avatar = document.createElement("img");
       avatar.alt = "";
-      avatar.addEventListener("error", () => avatar.remove(), { once: true });
+      avatar.addEventListener("error", () => {
+        if (automatic && manual && avatar.getAttribute("src") === automatic) avatar.src = manual; else avatar.remove();
+      });
       avatar.src = source;
       light.lamp.append(avatar);
     }
