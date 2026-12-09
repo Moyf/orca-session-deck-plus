@@ -38,8 +38,10 @@ function annotateBotHome(row, bot, chats, shown) {
       shown.places[0].paneKey !== row.paneKey) return row;
   const homes = chats.chats.filter(chat => chat.home === true && chat.closed === false);
   const exact = chats.chats.filter(chat => bare(chat.id) === bare(shown.orcaSessionId));
-  if (homes.length !== 1 || exact.length !== 1 || exact[0] !== homes[0]) return row;
-  return { ...row, botHomeChat: true, botName: bot.name };
+  if (!bot.id || exact.length !== 1 || exact[0].closed !== false) return row;
+  const isHome = homes.length === 1 && exact[0] === homes[0];
+  return { ...row, navigation: 'bot', botTargetKey: JSON.stringify([bot.id, shown.orcaSessionId]),
+    ...(isHome ? { botHomeChat: true, botName: bot.name } : {}) };
 }
 function projectInventory(inventory, tabsResult, contexts = {}, marks = null) {
   const snapshots = tabsResult.snapshots || [];
@@ -107,7 +109,7 @@ function projectInventory(inventory, tabsResult, contexts = {}, marks = null) {
   if (missing) warnings.push(`${missing} agent rows omitted: no stable pane identity.`);
   if (remote) warnings.push(`${remote} remote agent rows not included: local identity/navigation only.`);
   if (ambiguous.size) warnings.push(`${ambiguous.size} ambiguous duplicate pane identities omitted.`);
-  if (noTab) warnings.push(`${noTab} chat rows have no unique open tab; exact activation is unavailable for those rows.`);
+  if (noTab) warnings.push(`${noTab} chat rows have no unique open tab; ordinary tab activation is unavailable; verified Bot chats may still be reopened.`);
   const orphanTabs = snapshots.filter(snapshot => !inventory.worktrees?.some(workspace => workspace.worktreeId === snapshot.worktree))
     .flatMap(snapshot => snapshot.tabs || []).filter(tab => tab.type === 'agent-session').length;
   if (orphanTabs) warnings.push(`${orphanTabs} saved chat tabs have no workspace in the live inventory; omitted rather than guessing their owner.`);
@@ -210,7 +212,11 @@ function createLocalRuntime(connect, timing = {}) {
       const failure = message => ({ ok: false, exact: false, message });
       const cancelledResult = () => failure('Navigation cancelled or superseded; no further activation or read mark sent.');
       if (cancelled()) return cancelledResult();
-      if (row.hostId !== 'local' || row.runtimeId !== metadata.runtimeId || !row.sessionId || !row.tabId || (!row.tabOnly && !currentId(row.paneKey)))
+      // bots.chats.open can create the missing tab. Only a uniquely proven,
+      // still-current local bot chat gets this exception to the existing-tab rule.
+      const restore = !row.tabId && row.botHome && row.navigation === 'bot' && !!row.botTargetKey &&
+        currentId(row.paneKey) === row.sessionId && !row.tabOnly;
+      if (row.hostId !== 'local' || row.runtimeId !== metadata.runtimeId || !row.sessionId || (!row.tabId && !restore) || (!row.tabOnly && !currentId(row.paneKey)))
         return { ok: false, exact: false, message: 'Exact chat identity is unavailable; no workspace-only navigation was attempted.' };
       const inv = await read('worktree.ps', { limit: 10000 });
       const homes = inv.worktrees.filter(workspace => workspace.worktreeId === row.workspaceId && workspace.hostId === 'local');
@@ -218,9 +224,12 @@ function createLocalRuntime(connect, timing = {}) {
         return { ok: false, exact: false, message: 'Chat pane changed or became ambiguous; refresh before retrying.' };
       const target = selector(row.workspaceId);
       const before = await read('session.tabs.list', { worktree: target });
+      let selectedTabId = row.tabId;
+      const candidates = snapshot => snapshot.tabs.filter(tab => tab.type === 'agent-session' && tab.sessionId === row.sessionId);
+      const absent = snapshot => snapshot.worktree === row.workspaceId && candidates(snapshot).length === 0;
       const exactTab = snapshot => snapshot.worktree === row.workspaceId &&
         snapshot.tabs.filter(tab => tab.type === 'agent-session' && tab.sessionId === row.sessionId).length === 1 &&
-        snapshot.tabs.filter(tab => tab.type === 'agent-session' && tab.sessionId === row.sessionId && tab.id === row.tabId).length === 1;
+        snapshot.tabs.filter(tab => tab.type === 'agent-session' && tab.sessionId === row.sessionId && tab.id === selectedTabId).length === 1;
       const exactWorkspace = ps => !ps.truncated && ps.worktrees.filter(workspace =>
         workspace.worktreeId === row.workspaceId && workspace.hostId === 'local' &&
         (row.tabOnly || workspace.agents?.filter(agent => agent.paneKey === row.paneKey).length === 1)).length === 1;
@@ -228,7 +237,7 @@ function createLocalRuntime(connect, timing = {}) {
         const active = ps.worktrees.filter(workspace => workspace.isActive);
         return active.length === 1 ? active[0].worktreeId : null;
       };
-      const matches = exactTab(before);
+      const matches = restore ? absent(before) : exactTab(before);
       if (!matches || cancelled()) return failure('Exact chat tab is missing or navigation was cancelled.');
       let botProof = null;
       if (row.botHome) {
@@ -244,6 +253,8 @@ function createLocalRuntime(connect, timing = {}) {
         if (chats.bot !== bots[0].name || chats.chats.filter(chat => chat.id === shown.orcaSessionId).length !== 1 ||
             chats.chats.filter(chat => chat.id === shown.orcaSessionId && chat.closed === false).length !== 1)
           return { ok: false, exact: false, message: 'Bot chat root is missing, closed or ambiguous.' };
+        if (row.botTargetKey && row.botTargetKey !== JSON.stringify([bots[0].id, shown.orcaSessionId]))
+          return failure('Bot or chat identity changed since this row was listed; refresh before retrying.');
         botProof = { id: bots[0].id, name: bots[0].name, root: shown.orcaSessionId };
       }
       if (!homes[0].isActive && !row.botHome) {
@@ -273,7 +284,7 @@ function createLocalRuntime(connect, timing = {}) {
       // pick instead of overwriting it with the old panel click.
       const readyTabs = await read('session.tabs.list', { worktree: target }, 3000);
       if (cancelled()) return cancelledResult();
-      if (!exactTab(readyTabs)) return failure('Exact chat tab changed before activation; refresh before retrying.');
+      if (!(restore ? absent(readyTabs) : exactTab(readyTabs))) return failure('Exact chat tab changed before activation; refresh before retrying.');
       if (readyTabs.activeTabId !== before.activeTabId && readyTabs.activeTabId !== row.tabId)
         return failure('Another tab was selected; pending activation cancelled.');
       const readyWorkspace = await read('worktree.ps', { limit: 10000 }, 3000);
@@ -300,14 +311,19 @@ function createLocalRuntime(connect, timing = {}) {
         const after = await read('session.tabs.list', { worktree: target }, 3000);
         const ps = await read('worktree.ps', { limit: 10000 }, 3000);
         if (cancelled()) return cancelledResult();
-        if (!exactTab(after) || !exactWorkspace(ps)) return failure('Exact chat identity changed after activation; success cannot be confirmed.');
+        if (restore && !selectedTabId && after.worktree === row.workspaceId) {
+          const found = candidates(after);
+          if (found.length === 1 && found[0].id) selectedTabId = found[0].id;
+        }
+        const awaitingTab = restore && !selectedTabId && absent(after);
+        if ((!awaitingTab && !exactTab(after)) || !exactWorkspace(ps)) return failure('Exact chat identity changed after activation; success cannot be confirmed.');
         const workspaceActive = activeWorkspace(ps) === row.workspaceId;
         if (workspaceActive) reachedWorkspace = true;
         else if (reachedWorkspace || (activeWorkspace(ps) && activeWorkspace(ps) !== origin))
           return failure('Another workspace was selected; navigation confirmation cancelled.');
-        if (after.activeTabId !== row.tabId && (confirmed || after.activeTabId !== readyTabs.activeTabId))
+        if (after.activeTabId !== selectedTabId && (confirmed || after.activeTabId !== readyTabs.activeTabId))
           return failure('Another tab was selected; navigation confirmation cancelled.');
-        confirmed = after.activeTabId === row.tabId && workspaceActive ? confirmed + 1 : 0;
+        confirmed = selectedTabId && after.activeTabId === selectedTabId && workspaceActive ? confirmed + 1 : 0;
         lastWorkspace = ps; lastTabs = after;
         if (confirmed >= 2) break;
         await pause(signal);
@@ -323,7 +339,7 @@ function createLocalRuntime(connect, timing = {}) {
         const finalTabs = await read('session.tabs.list', { worktree: target }, 3000);
         const finalWorkspace = await read('worktree.ps', { limit: 10000 }, 3000);
         if (cancelled()) return cancelledResult();
-        if (!exactTab(finalTabs) || finalTabs.activeTabId !== row.tabId || !exactWorkspace(finalWorkspace) || activeWorkspace(finalWorkspace) !== row.workspaceId)
+        if (!exactTab(finalTabs) || finalTabs.activeTabId !== selectedTabId || !exactWorkspace(finalWorkspace) || activeWorkspace(finalWorkspace) !== row.workspaceId)
           return failure('Bot selection changed during identity confirmation; no read mark sent.');
         lastWorkspace = finalWorkspace; lastTabs = finalTabs;
       }

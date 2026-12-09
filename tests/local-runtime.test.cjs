@@ -288,3 +288,46 @@ test('a new turn after the click is never marked read', async () => {
     assert.equal(f.calls.some(c => c.method === 'agentActivity.setRead'), false);
   } finally { agent.stateStartedAt = prev; }
 });
+
+
+test('listed local Bot side chat without an existing tab can be restored exactly; never guess a workspace', async () => {
+  const home = { ...workspace, botHome: true, bot: 'Skynet', agents: [{ ...workspace.agents[0], conversationName: 'Manual' }] };
+  const bot = { id: 'bot-side', hostId: 'local', folderWorkspaceId: 'demo', name: home.bot };
+  const shown = { kind: 'chat', orcaSessionId: 'side-root', places: [{ hostId: 'local', worktreeId: home.worktreeId, paneKey: pane }] };
+  const list = { bot: bot.name, chats: [{ id: 'home-root', closed: false, home: true }, { id: 'side-root', closed: false, home: false }] };
+  for (const mode of ['ok', 'new-turn', 'changed-root', 'closed', 'wrong-result', 'wrong-active', 'ambiguous-tab', 'tab-never-created']) {
+    let opened = 0, marked = 0, clock = 1, samples = 0;
+    const snapshot = () => {
+      const target = { type: 'agent-session', sessionId: 'current', id: 'new-slot-23' };
+      const visible = opened && ++samples >= 2 && mode !== 'tab-never-created';
+      return { worktree: home.worktreeId, activeTabId: visible && mode !== 'wrong-active' ? target.id : 'original',
+        tabs: visible ? mode === 'ambiguous-tab' ? [target, { ...target, id: 'other-slot' }] : [target] : [] };
+    };
+    const runtime = createLocalRuntime(async () => ({ metadata: { runtimeId: 'runtime' }, read: async (method, params) => {
+      if (method === 'worktree.ps') return { worktrees: [{ ...home, agents: home.agents.map(a => ({
+        ...a, stateStartedAt: opened && mode === 'new-turn' ? 101 : 100 })) }], truncated: false };
+      if (method === 'session.tabs.listAll') return { snapshots: [snapshot()] };
+      if (method === 'session.tabs.list') return snapshot();
+      if (method === 'agentActivity.orchestration') return { contexts: {} };
+      if (method === 'agentActivity.marks') return { marks: null };
+      if (method === 'bots.list') return { bots: [bot] };
+      if (method === 'agent.show') return shown;
+      if (method === 'bots.chats') return list;
+      if (method === 'bots.chats.open') { opened++; assert.deepEqual(params, { bot: bot.id, chatId: 'side-root', focus: true });
+        return { focused: true, bot: home.bot, chatId: 'side-root', sessionId: mode === 'wrong-result' ? 'wrong' : 'current' }; }
+      if (method === 'agentActivity.setRead') { marked++; assert.deepEqual(params, { paneKeys: [pane], read: true, upToTimestamp: 100 }); return {}; }
+      assert.fail('unexpected route: ' + method);
+    } }), { now: () => clock, pause: async () => { clock += 1000; } });
+    const row = (await runtime.inventory()).sessions[0];
+    assert.equal(row.tabId, null);
+    assert.equal(row.navigation, 'bot');
+    assert.ok(!row.botHomeChat);
+    const altered = { ...row, ...(mode === 'changed-root' ? { botTargetKey: 'old-target' } : {}) };
+    if (mode === 'closed') list.chats[1].closed = true;
+    const result = await runtime.open(altered, undefined, 100);
+    list.chats[1].closed = false;
+    assert.equal(result.exact, ['ok', 'new-turn'].includes(mode), mode);
+    assert.equal(opened, mode === 'changed-root' || mode === 'closed' ? 0 : 1, mode);
+    assert.equal(marked, mode === 'ok' ? 1 : 0, mode);
+  }
+});
