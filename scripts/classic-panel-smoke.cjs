@@ -70,8 +70,9 @@ const snapshot = { sessions: [row('parent', true, false), row('owner', true, nul
 Object.assign(snapshot.sessions[0], { title: '主聊天', botHomeChat: true, botName: 'Fixture Bot', sleepingBot: true });
 Object.assign(snapshot.sessions[1], { title: 'Home', botHomeChat: false, botName: 'Fixture Bot', pausedBot: true });
 Object.assign(snapshot.sessions[2], { branch: 'refs/heads/feature/deck' });
-Object.assign(snapshot.sessions[2], { createdAt: 100, lastMessageAt: 300 });
-Object.assign(snapshot.sessions[3], { createdAt: 300, lastMessageAt: 100, sleepingWorker: true });
+const recent = Date.now() - 60000;
+Object.assign(snapshot.sessions[2], { createdAt: recent, lastMessageAt: recent + 300 });
+Object.assign(snapshot.sessions[3], { createdAt: recent + 100, lastMessageAt: recent + 200, sleepingWorker: true });
 let avatarFile = 'fixture.png';
 const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64');
 (async () => {
@@ -278,7 +279,7 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
       window.callbacks.forEach(fn => fn(window.fixture));
     });
     await page.locator('[data-id="parent"][aria-current="true"]').waitFor();
-    await page.locator('[data-id="old-bot"]').waitFor();
+    assert.equal(await page.locator('[data-id="old-bot"]').count(), 0);
     await page.locator('#hide-inactive-bots').check();
     assert.equal(await page.locator('[data-id="old-bot"]').count(), 0);
     await page.locator('#completed').selectOption('all');
@@ -420,8 +421,27 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     assert.equal(await page.locator('#notice').getAttribute('data-error'), 'true');
     await page.locator('#refresh').click();
     await page.waitForFunction(() => document.querySelector('#refresh-status').textContent === 'Refresh failed');
+    await page.clock.install();
     await page.reload();
     await page.locator('[data-id="unread"]').waitFor();
+    await settings.click();
+    await page.locator('#completed').selectOption('30');
+    for (const id of ['hide-inactive-bots', 'hide-paused-bots', 'hide-sleeping-workers'])
+      await page.locator('#' + id).check();
+    await page.evaluate(() => {
+      const now = Date.now();
+      const [bot] = window.fixture.sessions;
+      Object.assign(bot, { botId: 'same', botNeedsYou: false, lastMessageAt: now - 1790000 });
+      window.fixture.sessions.push({ ...bot, id: 'sibling', sessionId: 'sibling', lastMessageAt: now - 1801000 });
+      Object.assign(window.fixture.sessions[4], { status: 'unknown', stateChangedAt: 0 });
+      window.callbacks.forEach(fn => fn(window.fixture));
+    });
+    const ids = () => page.locator('.light-button').evaluateAll(nodes => nodes.map(node => node.dataset.id).sort());
+    assert.deepEqual(await ids(), ['parent', 'unread']);
+    await page.clock.fastForward(16000);
+    assert.deepEqual(await ids(), ['unread']);
+    await page.locator('#completed').selectOption('all');
+    assert.deepEqual(await ids(), ['parent', 'sibling', 'unknown', 'unread']);
     await clickUnknownChat(page);
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({ ok: true, checks: ['late-avatar-layout', 'refresh-avatar-source', 'stable-lamp', 'default-on', 'saved-off', 'child-hover', 'keyboard-parent', 'owner-label', 'curves', 'read/unread/unknown', 'failed-open-preserves-unread', 'new-click-cancels-old', 'pending-duplicate-deduped', 'stale-open-reply-ignored', 'read-to-new-unread', 'narrow-layout', 'private-display-filters', 'time-range-inactive-bots', 'needs-you-and-working', 'exact-route-hints'], errors: 0 }));
