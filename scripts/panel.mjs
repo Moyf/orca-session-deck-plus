@@ -60,6 +60,12 @@ function render(name, source) {
     '      });');
   source = replaceOne(source, '{ id: row.id }, { signal: request.controller.signal, timeoutMs: 30000 }',
     '{ id: row.id, reviewTurn: row.stateChangedAt }, { signal: request.controller.signal, timeoutMs: 30000 }');
+  source = replaceOne(source, '  feedback.hidden = true;\n  try {',
+    '  feedback.dataset.failed = "false";\n  feedback.textContent = "Opening session…";\n  feedback.hidden = false;\n  try {');
+  source = replaceOne(source, '    void readCurrentSession();\n    feedbackTimer =',
+    '    if (feedback.dataset.failed === "true") void readDeck(true);\n    else void readCurrentSession();\n    feedbackTimer =');
+  source = replaceOne(source, '  const action = row.status === "offline"',
+    '  const action = pendingOpen?.id === row.id ? "Opening session…" : row.status === "offline"');
   source = replaceOne(source, 'async function readDeck(force: boolean) {',
     'function requestFailure(error: unknown, fallback: string): string {\n' +
     '  const code = (error as { code?: unknown } | null)?.code;\n' +
@@ -76,7 +82,8 @@ function render(name, source) {
     '      : row.navigation === "bot" ? "Click to request Bot chat focus"\n' +
     '        : "canReopenChat" in row && row.canReopenChat === true ? "Click to reopen this chat"\n' +
     '          : row.navigation === "workspace" || snapshot?.hostApiOnly ? "Click to open the workspace; select the chat in Orca"\n' +
-    '            : row.tabId ? "Click to activate this tab" : "Exact chat navigation unavailable";');
+    '            : row.tabId ? (row.status === "unknown" ? "No confirmed activity · Click to activate this tab" : "Click to activate this tab")\n' +
+    '              : "No unique tab or verified saved chat · Click to recheck";');
 }
 if (mode === '--check') {
   const locked = JSON.parse(readFileSync(lockUrl, 'utf8'));

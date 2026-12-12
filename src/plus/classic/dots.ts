@@ -113,12 +113,13 @@ function showTooltip(light: Light) {
   if (light.row.id !== activeNode) { activeNode = light.row.id; drawLinks(); }
   const { row, button } = light;
   const context = row.botHome && row.botName ? row.botName : row.branch?.replace(/^(refs\/heads\/|refs\/remotes\/)/, "") || row.workspace;
-  const action = row.status === "offline" ? "Session is offline" : row.terminalId
+  const action = pendingOpen?.id === row.id ? "Opening session…" : row.status === "offline" ? "Session is offline" : row.terminalId
     ? "Click to focus this terminal" : "terminalPane" in row && row.terminalPane === true ? "Exact terminal focus unavailable"
       : row.navigation === "bot" ? "Click to request Bot chat focus"
         : "canReopenChat" in row && row.canReopenChat === true ? "Click to reopen this chat"
           : row.navigation === "workspace" || snapshot?.hostApiOnly ? "Click to open the workspace; select the chat in Orca"
-            : row.tabId ? "Click to activate this tab" : "Exact chat navigation unavailable";
+            : row.tabId ? (row.status === "unknown" ? "No confirmed activity · Click to activate this tab" : "Click to activate this tab")
+              : "No unique tab or verified saved chat · Click to recheck";
   const unread = row.unread === true ? "Unread" : row.unread === false ? "Read" : "Unread state unknown";
   tooltip.textContent = `[${context}] ${row.title}\n${row.botNeedsYou ? (row.status === "working" ? "Needs you · Working" : "Needs you") : statusLabel[row.status]} / ${unread}\n${action}`;
   tooltip.hidden = false;
@@ -178,7 +179,9 @@ async function open(light: Light) {
   hideTooltip();
   light.button.setAttribute("aria-busy", "true");
   clearTimeout(feedbackTimer);
-  feedback.hidden = true;
+  feedback.dataset.failed = "false";
+  feedback.textContent = "Opening session…";
+  feedback.hidden = false;
   try {
     const result = await orca.plugin.request("deck.open", { id: row.id, reviewTurn: row.stateChangedAt }, { signal: request.controller.signal, timeoutMs: 30000 });
     if (pendingOpen !== request || panelClosed) return;
@@ -194,7 +197,8 @@ async function open(light: Light) {
     pendingOpen = null;
     if (light.button.isConnected && (light.button.matches(":hover") || light.button.matches(":focus-visible"))) showTooltip(light);
     feedback.hidden = false;
-    void readCurrentSession();
+    if (feedback.dataset.failed === "true") void readDeck(true);
+    else void readCurrentSession();
     feedbackTimer = setTimeout(() => { feedback.hidden = true; }, 6000);
   }
 }
