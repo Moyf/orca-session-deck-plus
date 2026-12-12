@@ -12,11 +12,11 @@
 
 ## 自行安装
 
-完整模式面向 **Windows 桌面 Orca 1.4.297 或更高**。在 [Plus Releases](https://github.com/Moyf/orca-session-deck-plus/releases) 选择明确的版本，按 Orca 提示审核权限，启用后打开右侧 **Session Deck Plus**。预览源码可以单独克隆，在该目录执行 `orca plugin dev load . --json`；请不要复用他人的确认指纹。正式发布后也可以用 `orca plugin install Moyf/orca-session-deck-plus@<版本标签>` 安装对应 release。
+完整模式面向 **Windows / macOS 桌面 Orca 1.4.297 或更高**。在 [Plus Releases](https://github.com/Moyf/orca-session-deck-plus/releases) 选择明确的版本，按 Orca 提示审核权限，启用后打开右侧 **Session Deck Plus**。预览源码可以单独克隆，在该目录执行 `orca plugin dev load . --json`；请不要复用他人的确认指纹。正式发布后也可以用 `orca plugin install Moyf/orca-session-deck-plus@<版本标签>` 安装对应 release。
 
 ## 数据和权限
 
-Plus 的完整模式只连接当前运行的本机 Orca。安装时 Orca 仍负责插件权限确认；增强连接使用 Orca 提供的当前 profile 和其本机身份凭证，只访问固定的 Windows 本地命名管道。凭证不发给面板、不写入日志、不出本机。它读取会话身份、标题、状态、确认标记、派发关系和时间戳；为确认恢复目标和 Needs You 状态，可只读核对本机 Orca 记录的对应元数据，不读对话正文，不发消息，不连接配对主机，也没有遥测。只有点灯才可能触发聚焦及原生已读写入，并需要 `workspace:write`。
+Plus 的完整模式只连接当前运行的本机 Orca。安装时 Orca 仍负责插件权限确认；增强连接使用 Orca 提供的当前 profile 和其本机身份凭证，只访问固定的 Windows 本地命名管道或 macOS Unix socket。macOS 还校验 socket 及其目录属于当前用户且权限私有；超长 profile 路径沿用 Orca 的短 socket 目录。凭证不发给面板、不写入日志、不出本机。它读取会话身份、标题、状态、确认标记、派发关系和时间戳；为确认恢复目标和 Needs You 状态，可只读核对本机 Orca 记录的对应元数据，不读对话正文，不发消息，不连接配对主机，也没有遥测。只有点灯才可能触发聚焦及原生已读写入，并需要 `workspace:write`。
 
 Plus 默认使用完整本机模式。不满足 Orca 权限、运行时不可用或本机身份无法确认时，会明确说明问题，不把只有公开接口的会话列表当成完整结果。本机 OpenCode / OpenCode 2 的已识别会话，如果关闭了标签，Plus 会用 Orca 自己的恢复入口重开同一条会话。只有已识别的会话才可恢复；不扫描历史，也不新建空聊天。远程、WSL、已删除或目标不明确的会话不会被强行打开。Public 不打包这条本机连接。
 
