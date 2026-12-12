@@ -51,7 +51,7 @@ async function clickUnknownChat(page) {
     window.callbacks.forEach(fn => fn(window.fixture));
   }, inventory);
   const button = page.locator(await page.evaluate(id => `.light-button[data-id="${CSS.escape(id)}"]`, target.id));
-  await button.focus();
+  await button.hover();
   assert.match(await page.locator('#tooltip').innerText(), /Unknown \/ Unread state unknown\nNo confirmed activity/);
   await button.press('Enter');
   await page.waitForFunction(() => document.querySelector('#feedback').textContent.includes('confirmed the exact chat'));
