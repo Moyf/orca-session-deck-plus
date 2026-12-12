@@ -9,7 +9,9 @@
 - 点灯直达对应的本地普通 Chat、Bot Chat 或终端，不只打开工作区。只有确认选中了那条会话，且没有更新的回复，才会确认此前显示的那轮原生已读。取消、失联或目标不明时不改原生已读。
 - 保留原版 Bot 灯和任务连线、原生自定义标题、按最后消息或创建时间排序、搜索，以及原来的布局、名称和连线开关。没有后来 Public 的 Bot 展开列表或 Review 筛选。
 
-设置按 **Display** 和 **Filters** 分组。**Time Range** 默认 1 小时；**Hide inactive bots** 使用同一时间范围，不把「近期没动静」说成 Orca 报告的休眠。**Hide paused bots** 和非活动 worker 筛选各自独立。无法验证近期活动或 Needs You 状态时，不把会话误隐藏。
+设置按 **Display** 和 **Filters** 分组。**Time range** 默认 1 小时，对每条 Bot 聊天、普通聊天和 worker 分别判断。优先用该会话最后一条可见用户或助手消息的时间；没有消息时间时用已知状态的开始时间，再退到创建时间。未知状态不使用状态时间。当前打开、未读、同一 Bot 的其他聊天或关联任务都不会让旧会话续期。面板可见时每 15 秒重新筛选，返回面板也会更新。
+
+限时范围不显示缺少可信时间的会话，选 **All** 可找回。**Working、Waiting、Needs You** 不受时间限制；**Hidden** 只保留这些例外。**State**、搜索、隐藏已暂停 Bot 与非活动 worker 仍各自生效。**Hide inactive bots** 额外按已验证的 Bot 和关联任务判断整组是否不活跃，不能绕过逐条时间筛选。
 
 ## 自行安装
 
@@ -25,7 +27,7 @@ Plus 默认使用完整本机模式。不满足 Orca 权限、运行时不可用
 
 ## 开发
 
-`0.2.4-beta.1` 为测试版。跨工作区跳转使用桌面焦点上下文确认选择，按工作区身份和聊天 ID 定位，不依赖标题或各主机的活动标记。文件夹通过 Orca 的 `workspace.open` 打开。测试后可用 `orca plugin install Moyf/orca-session-deck-plus@v0.2.3` 切回该正式版，或指定更新的正式标签。
+`0.2.4-beta.2` 为测试版。跨工作区跳转使用桌面焦点上下文确认选择，按工作区身份和聊天 ID 定位，不依赖标题或各主机的活动标记。文件夹通过 Orca 的 `workspace.open` 打开。测试后可用 `orca plugin install Moyf/orca-session-deck-plus@v0.2.3` 切回该正式版，或指定更新的正式标签。
 
 `shared-core.lock.json` 固定公开仓库的公共消息和 Host API 基础实现。`shared-settings.lock.json` 可独立更新，只继承 Public 的纯设置与时间规则，不覆盖 Plus 的导航、头像、状态读取或侧栏实现。`classic-panel.lock.json` 固定 0.1.3 表现层及后期 Plus 补丁。审核后按需更新对应锁，再重新生成：
 

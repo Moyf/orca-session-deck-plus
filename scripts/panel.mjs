@@ -20,7 +20,9 @@ function replaceOne(text, old, replacement) {
   return text.replace(old, () => replacement);
 }
 function render(name, source) {
-  if (name === 'dots.html') return source.replaceAll('Session Deck', 'Session Deck Plus');
+  if (name === 'dots.html') return replaceOne(source.replaceAll('Session Deck', 'Session Deck Plus'),
+    'Time range for completed sessions and inactive bots',
+    'Per session: last message, then status or creation time. No time? Choose All. Working, Waiting and Needs You bypass time limits.');
   if (name === 'dots.css') return replaceOne(source, '.light-button { --light:',
     '.light-button { user-select: none; --light:');
   if (name === 'bot-layout.ts') {
@@ -43,13 +45,23 @@ function render(name, source) {
     return source.slice(0, start) + '  const threshold = timeRangeStart(window, now);\n  if (threshold === null) return new Set();\n' + source.slice(end);
   }
   if (name === 'model.ts') {
-    source = 'import { timeRangeStart } from "../../filter-settings";\n' + source;
-    return replaceOne(source,
-      '    const start = new Date(now);\n    start.setHours(0, 0, 0, 0);\n    const threshold = completed === "today" ? start.getTime() : now - Number(completed) * 60_000;\n    return row.stateChangedAt > 0 && row.stateChangedAt <= now && row.stateChangedAt >= threshold;',
-      '    const threshold = timeRangeStart(completed, now);\n    return threshold !== null && row.stateChangedAt > 0 && row.stateChangedAt <= now && row.stateChangedAt >= threshold;');
+    const start = source.indexOf('export function visibleSessions(');
+    const end = source.indexOf('export function counts(');
+    if (start < 0 || end <= start) throw Error('Classic visibility source drift.');
+    return source.slice(0, start) + 'export { visibleSessions } from "./session-window";\n' + source.slice(end);
   }
   if (name !== 'dots.ts') return source;
   source = 'import { automaticAvatar } from "./automatic-avatar";\n' + source;
+  source = replaceOne(source, '  const regular = visibleSessions(group.sessions, state.value, completed.value, Date.now());\n  const visibleBots = visibleSessions(group.bots, state.value, "all", Date.now());',
+    '  const now = Date.now();\n  const regular = visibleSessions(group.sessions, state.value, completed.value, now);\n  const visibleBots = visibleSessions(group.bots, state.value, completed.value, now);');
+  source = replaceOne(source, 'document.addEventListener("visibilitychange", readCurrentSession);',
+    'function updateWindow() {\n' +
+    '  if (!document.hidden && !panelClosed && !["all", "hide"].includes(completed.value)) render();\n' +
+    '}\nconst windowTimer = setInterval(updateWindow, 15000);\n' +
+    'document.addEventListener("visibilitychange", updateWindow);\n' +
+    'document.addEventListener("visibilitychange", readCurrentSession);');
+  source = replaceOne(source, '  clearInterval(currentTimer);',
+    '  clearInterval(currentTimer);\n  clearInterval(windowTimer);\n  document.removeEventListener("visibilitychange", updateWindow);');
   source = replaceOne(source, '    const source = isBot && sources.size === 1 ? [...sources][0] : null;',
     '    const automatic = isBot ? automaticAvatar(row, () => { if (!panelClosed) render(); }) : null;\n' +
     '    const manual = isBot && sources.size === 1 ? [...sources][0] : null;\n' +

@@ -296,9 +296,10 @@ function createLocalRuntime(connect, timing = {}) {
         projected.relations = projected.relations.filter(edge => !removed.has(edge.from) && !removed.has(edge.to));
       }
       projected.coverage.botRows = projected.sessions.filter(row => row.botHome && !row.terminalPane && !row.terminalId).length;
-      if (!connect) projected.sessions = readSessionTimestamps(process.env.ORCA_USER_DATA_PATH, projected.sessions);
       projected.sessions = projectBotFilters(projected.sessions, inventory.worktrees, tabs.snapshots || [], roster.bots);
       ordinary.qualify(projected.sessions, inventory, tabs.snapshots || [], metadata.runtimeId);
+      // Include newly qualified closed chats before looking up their own timestamps.
+      if (!connect) projected.sessions = readSessionTimestamps(process.env.ORCA_USER_DATA_PATH, projected.sessions);
       const local = new Map(inventory.worktrees.filter(w => w.hostId === 'local').map(w => [w.worktreeId, w]));
       for (const row of projected.sessions) {
         const w = local.get(row.workspaceId);

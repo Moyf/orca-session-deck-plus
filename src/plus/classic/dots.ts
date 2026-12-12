@@ -250,8 +250,9 @@ function render() {
     .map(row => labelBotSession(row, botLayout))
     .filter(row => !query || `${lightTitle(row)} ${row.title} ${row.workspace} ${row.provider}`.toLowerCase().includes(query));
   const group = splitLights(selected, botLayout);
-  const regular = visibleSessions(group.sessions, state.value, completed.value, Date.now());
-  const visibleBots = visibleSessions(group.bots, state.value, "all", Date.now());
+  const now = Date.now();
+  const regular = visibleSessions(group.sessions, state.value, completed.value, now);
+  const visibleBots = visibleSessions(group.bots, state.value, completed.value, now);
   const totalVisible = regular.length + visibleBots.length;
   const existingOrder = new Map([...lights.keys()].map((id, index) => [id, index]));
   const matching = [...visibleBots, ...regular];
@@ -427,12 +428,19 @@ const subscription = orca.plugin.on("deck.changed", apply);
 // Workspace events do not cover switches between tabs in the same workspace.
 // Read only selection metadata while this panel is visible, not the full inventory.
 const currentTimer = setInterval(() => { void readCurrentSession(); }, 1500);
+function updateWindow() {
+  if (!document.hidden && !panelClosed && !["all", "hide"].includes(completed.value)) render();
+}
+const windowTimer = setInterval(updateWindow, 15000);
+document.addEventListener("visibilitychange", updateWindow);
 document.addEventListener("visibilitychange", readCurrentSession);
 window.addEventListener("pagehide", () => {
   panelClosed = true;
   pendingOpen?.controller.abort();
   pendingOpen = null;
   clearInterval(currentTimer);
+  clearInterval(windowTimer);
+  document.removeEventListener("visibilitychange", updateWindow);
   document.removeEventListener("visibilitychange", readCurrentSession);
   subscription.dispose();
   resize.disconnect();
