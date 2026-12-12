@@ -51,7 +51,9 @@ function render(name, source) {
     return source.slice(0, start) + 'export { visibleSessions } from "./session-window";\n' + source.slice(end);
   }
   if (name !== 'dots.ts') return source;
-  source = 'import { automaticAvatar } from "./automatic-avatar";\n' + source;
+  source = 'import { automaticAvatar, reconcileAvatars } from "./automatic-avatar";\n' + source;
+  source = replaceOne(source, '  const ids = new Set(rows.map(row => row.id));',
+    '  reconcileAvatars(rows.filter(row => botIds.has(row.id)));\n  const ids = new Set(rows.map(row => row.id));');
   source = replaceOne(source, '  const regular = visibleSessions(group.sessions, state.value, completed.value, Date.now());\n  const visibleBots = visibleSessions(group.bots, state.value, "all", Date.now());',
     '  const now = Date.now();\n  const regular = visibleSessions(group.sessions, state.value, completed.value, now);\n  const visibleBots = visibleSessions(group.bots, state.value, completed.value, now);');
   source = replaceOne(source, 'document.addEventListener("visibilitychange", readCurrentSession);',
@@ -61,10 +63,10 @@ function render(name, source) {
     'document.addEventListener("visibilitychange", updateWindow);\n' +
     'document.addEventListener("visibilitychange", readCurrentSession);');
   source = replaceOne(source, '  clearInterval(currentTimer);',
-    '  clearInterval(currentTimer);\n  clearInterval(windowTimer);\n  document.removeEventListener("visibilitychange", updateWindow);');
+    '  reconcileAvatars([]);\n  clearInterval(currentTimer);\n  clearInterval(windowTimer);\n  document.removeEventListener("visibilitychange", updateWindow);');
   source = replaceOne(source, '    const source = isBot && sources.size === 1 ? [...sources][0] : null;',
     '    const automatic = isBot ? automaticAvatar(row, () => { if (!panelClosed) render(); }) : null;\n' +
-    '    const manual = isBot && sources.size === 1 ? [...sources][0] : null;\n' +
+    '    const manual = isBot && row.status !== "offline" && sources.size === 1 ? [...sources][0] : null;\n' +
     '    const source = automatic ?? manual;');
   source = replaceOne(source, '      avatar.addEventListener("error", () => avatar.remove(), { once: true });',
     '      avatar.addEventListener("error", () => {\n' +

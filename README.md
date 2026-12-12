@@ -27,7 +27,9 @@ Plus 默认使用完整本机模式。不满足 Orca 权限、运行时不可用
 
 ## 开发
 
-`0.2.4-beta.2` 为测试版。跨工作区跳转使用桌面焦点上下文确认选择，按工作区身份和聊天 ID 定位，不依赖标题或各主机的活动标记。文件夹通过 Orca 的 `workspace.open` 打开。测试后可用 `orca plugin install Moyf/orca-session-deck-plus@v0.2.3` 切回该正式版，或指定更新的正式标签。
+`0.2.4-beta.3` 为测试版。切换时刷新列表不再中断同一 Bot 的头像读取。只有身份和读取权限仍可确认时，临时读取失败才会保留原头像并自动重试最多两次；离线或身份失效时清除自动头像。
+
+跨工作区跳转使用桌面焦点上下文确认选择，按工作区身份和聊天 ID 定位，不依赖标题或各主机的活动标记。文件夹通过 Orca 的 `workspace.open` 打开。测试后可用 `orca plugin install Moyf/orca-session-deck-plus@v0.2.3` 切回该正式版，或指定更新的正式标签。
 
 `shared-core.lock.json` 固定公开仓库的公共消息和 Host API 基础实现。`shared-settings.lock.json` 可独立更新，只继承 Public 的纯设置与时间规则，不覆盖 Plus 的导航、头像、状态读取或侧栏实现。`classic-panel.lock.json` 固定 0.1.3 表现层及后期 Plus 补丁。审核后按需更新对应锁，再重新生成：
 
@@ -40,6 +42,7 @@ node scripts/shared-core.mjs verify
 node scripts/shared-settings.mjs verify
 node scripts/panel.mjs --verify-source ../orca-session-deck
 node scripts/plus-worker.mjs --check
+node scripts/automatic-avatar-smoke.cjs
 node --test tests/*.test.cjs scripts/bot-title-metadata.test.mjs
 orca plugin test .
 ```
