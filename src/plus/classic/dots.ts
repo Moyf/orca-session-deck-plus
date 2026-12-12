@@ -1,4 +1,4 @@
-import { automaticAvatar } from "./automatic-avatar";
+import { automaticAvatar, reconcileAvatars } from "./automatic-avatar";
 import { visibleSessions } from "./model";
 import type { Relation, Session, Snapshot } from "./protocol";
 import { botAvatar, labelBotSession, readBotLayout, resolveLinks, splitLights, type BotLayout } from "./bot-layout";
@@ -261,6 +261,7 @@ function render() {
   const rows = [...sortSessions(visibleBots, sort.value, existingOrder), ...sortSessions(regular, sort.value, existingOrder)].slice(0, 150);
   const botIds = new Set(group.bots.map(row => row.id));
   botsSection.hidden = !visibleBots.length;
+  reconcileAvatars(rows.filter(row => botIds.has(row.id)));
   const ids = new Set(rows.map(row => row.id));
   for (const [id, light] of lights) {
     if (ids.has(id)) continue;
@@ -287,7 +288,7 @@ function render() {
     const sources = new Set(botLayout.filter(bot => bot.homeWorkspaceId === row.workspaceId)
       .map(bot => botAvatar(bot.avatar)).filter((source): source is string => !!source));
     const automatic = isBot ? automaticAvatar(row, () => { if (!panelClosed) render(); }) : null;
-    const manual = isBot && sources.size === 1 ? [...sources][0] : null;
+    const manual = isBot && row.status !== "offline" && sources.size === 1 ? [...sources][0] : null;
     const source = automatic ?? manual;
     const previous = light.lamp.querySelector("img");
     if (!source) previous?.remove();
@@ -438,6 +439,7 @@ window.addEventListener("pagehide", () => {
   panelClosed = true;
   pendingOpen?.controller.abort();
   pendingOpen = null;
+  reconcileAvatars([]);
   clearInterval(currentTimer);
   clearInterval(windowTimer);
   document.removeEventListener("visibilitychange", updateWindow);

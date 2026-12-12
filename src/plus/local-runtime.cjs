@@ -194,15 +194,20 @@ function createLocalRuntime(connect, timing = {}) {
       return matches.length === 1 ? matches[0].id : null;
     },
     async avatar(row) {
-      const targets = avatarTargets;
-      const target = targets.get(row.botAvatarKey);
-      if (!target || target.runtimeId !== row.runtimeId || target.workspaceId !== row.workspaceId ||
-          row.hostId !== 'local' || row.status === 'offline' || !row.botHome ||
-          !target.sessions.has(row.sessionId)) return null;
+      const target = avatarTargets.get(row.botAvatarKey);
+      const current = () => {
+        const latest = avatarTargets.get(row.botAvatarKey);
+        return latest && latest.botId === row.botId && latest.runtimeId === row.runtimeId &&
+          latest.workspaceId === row.workspaceId && latest.instance === row.workspaceInstance &&
+          latest.sessions.get(row.sessionId) === row.botTargetKey && !!row.botTargetKey &&
+          row.hostId === 'local' && row.status !== 'offline' && row.botHome;
+      };
+      if (!current()) return null;
       try {
         const { metadata, read } = await connection();
         if (metadata.runtimeId !== target.runtimeId) return null;
-        const src = await avatarCache(JSON.stringify([target.runtimeId, row.botAvatarKey]), async () => {
+        const cacheKey = JSON.stringify([target.runtimeId, target.workspaceId, target.instance, row.botAvatarKey]);
+        const src = await avatarCache(cacheKey, async () => {
           const matches = async () => {
             const roster = (await read('bots.list', undefined, 3000)).bots;
             const exact = roster.filter(bot => bot.id === target.botId);
@@ -211,16 +216,23 @@ function createLocalRuntime(connect, timing = {}) {
               avatarKey(exact[0]) === row.botAvatarKey;
           };
           if (!await matches()) return null;
-          const image = await read('bots.avatar.read', { botId: target.botId }, 3000);
+          let image;
+          try {
+            image = await read('bots.avatar.read', { botId: target.botId }, 3000);
+          } catch (error) {
+            // Only an interrupted image read bracketed by positive ownership
+            // checks can extend a portrait. Missing proof is a hard miss.
+            return error?.code === 'local_unavailable' && await matches() ? 'retry' : null;
+          }
           // The host's current-PNG read has no revision fence. Only cache bytes if the same portrait still owns them.
           return image?.png && await matches() ? image : null;
         });
-        return targets === avatarTargets ? src : null;
+        if (timing.authorize && !await timing.authorize(false)) return null;
+        return current() ? src : null;
       } catch { return null; }
     },
     async inventory() {
       const targets = new Map();
-      avatarTargets = targets;
       const { metadata, read } = await connection();
       const [inventory, tabs, contexts, marks, roster] = await Promise.all([
         read('worktree.ps', { limit: 10000 }), read('session.tabs.listAll'),
@@ -270,11 +282,6 @@ function createLocalRuntime(connect, timing = {}) {
             superseded.set(row.id, { paneKey: place.paneKey, target: JSON.stringify([bot.id, bare(shown.orcaSessionId)]) });
           const key = verified.botTargetKey && avatarKey(bot);
           if (!key) return verified;
-          const target = targets.get(key) || {
-            runtimeId: metadata.runtimeId, workspaceId: row.workspaceId, botId: bot.id, sessions: new Set()
-          };
-          target.sessions.add(row.sessionId);
-          targets.set(key, target);
           return { ...verified, botAvatarKey: key };
         } catch { return row; }
       };
@@ -304,12 +311,22 @@ function createLocalRuntime(connect, timing = {}) {
       for (const row of projected.sessions) {
         const w = local.get(row.workspaceId);
         if (w?.worktreeInstanceId) row.workspaceInstance = w.worktreeInstanceId;
+        if (row.botAvatarKey && row.botTargetKey && row.status !== 'offline') {
+          const target = targets.get(row.botAvatarKey) || {
+            runtimeId: metadata.runtimeId, workspaceId: row.workspaceId, instance: row.workspaceInstance,
+            botId: row.botId, sessions: new Map()
+          };
+          target.sessions.set(row.sessionId, row.botTargetKey);
+          targets.set(row.botAvatarKey, target);
+        }
       }
       // Read only metadata for this inventory's unique, verified local Bot chats.
       projected.sessions = annotateChatAttention(projected.sessions, pairs => connect
         ? timing.readChatAttention?.(pairs, now())
         : readChatAttention(process.env.ORCA_USER_DATA_PATH, pairs, now()));
       projected.coverage.unreadUnknown = projected.sessions.filter(row => row.unread === null).length;
+      // Inventory calls are serialized by the worker; publish only complete generations.
+      avatarTargets = targets;
       return projected;
     },
     async open(row, signal, clickedAt) {
