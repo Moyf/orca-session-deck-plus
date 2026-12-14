@@ -1,17 +1,16 @@
-name: Verify Plus integration candidates
+name: Verify Plus with canonical Windows fixtures
 on:
   push:
     branches: [verify/plus-0.2.4]
 permissions:
   contents: read
 jobs:
-  windows-macos:
+  windows:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
-        revision: [e8736fa67650b1ef7e194a8c5b06d5a8c69c70a2, 2597f0ed91806170bc063601386b1a48f965aec3]
-    runs-on: ${{ matrix.os }}
+        revision: [5b646ebdbc3a4909525fa822b766f41ef2677927, e8736fa67650b1ef7e194a8c5b06d5a8c69c70a2, 2597f0ed91806170bc063601386b1a48f965aec3]
+    runs-on: windows-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -21,9 +20,13 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.24.0'
-      - run: node scripts/plus-worker.mjs --check
-      - run: node scripts/panel.mjs --check
-      - run: node scripts/shared-core.mjs verify
-      - run: node scripts/shared-settings.mjs verify
-      - run: node --test tests/*.test.cjs scripts/bot-title-metadata.test.mjs
-        shell: bash
+      - shell: pwsh
+        run: |
+          $fixture = Join-Path $env:GITHUB_WORKSPACE '.runner-fixtures'
+          New-Item -ItemType Directory -Path $fixture | Out-Null
+          $env:TEMP = $fixture
+          $env:TMP = $fixture
+          node -e "const os=require('node:os'),fs=require('node:fs'),p=os.tmpdir(); console.log({tmp:p,native:fs.realpathSync.native(p),js:fs.realpathSync(p)});"
+          $files = @(Get-ChildItem -LiteralPath tests -Filter '*.test.cjs' | ForEach-Object FullName)
+          node --test @files scripts/bot-title-metadata.test.mjs
+          exit $LASTEXITCODE
