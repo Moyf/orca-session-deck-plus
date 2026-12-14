@@ -1,0 +1,29 @@
+name: Verify Plus integration candidates
+on:
+  push:
+    branches: [verify/plus-0.2.4]
+permissions:
+  contents: read
+jobs:
+  windows-macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+        revision: [e8736fa67650b1ef7e194a8c5b06d5a8c69c70a2, 2597f0ed91806170bc063601386b1a48f965aec3]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - run: node scripts/plus-worker.mjs --check
+      - run: node scripts/panel.mjs --check
+      - run: node scripts/shared-core.mjs verify
+      - run: node scripts/shared-settings.mjs verify
+      - run: node --test tests/*.test.cjs scripts/bot-title-metadata.test.mjs
+        shell: bash
