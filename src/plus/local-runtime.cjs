@@ -10,11 +10,9 @@ const bare = value => String(value || '').replace(/^orca_session_id:/, '');
 const selector = id => /^(folder|identity|id):/.test(id) ? id : `id:${id}`;
 // workspace.readContext uses the plugin selector; tab snapshots use the raw id.
 // worktree.ps has one activeWorktreeId per execution host, not global focus.
-function focusedWorkspace(ps, id) {
-  if (!id) return null;
-  const matches = ps.worktrees.filter(w => w.worktreeId === id ||
+function matchingWorkspaces(ps, id) {
+  return ps.worktrees.filter(w => w.worktreeId === id ||
     (w.identity?.key && `identity:${w.identity.key}` === id));
-  return matches.length === 1 ? matches[0].worktreeId : undefined;
 }
 const key = (workspace, pane) => JSON.stringify([workspace, pane]);
 const currentId = pane => /^structured-agent-session-(?!bot-group-member-)([^:]+):[^:]+$/.exec(pane || '')?.[1];
@@ -173,14 +171,29 @@ function createLocalRuntime(connect, timing = {}) {
     signal?.addEventListener('abort', finish, { once: true });
     if (signal?.aborted) finish();
   }));
+  // Wait for the panel’s saved preference before contacting any paired computer.
+  let paired, pairedWasEnabled = false;
   async function connection() {
     if (connect) return connect();
     return connectLocal(timing.authorize);
   }
   return {
+    setPaired(enabled, changed) {
+      if (enabled === !!paired) return false;
+      if (!enabled) {
+        paired.dispose();
+        paired = null;
+      } else {
+        pairedWasEnabled = true;
+        paired = require('./paired-bots.cjs').createPairedBots({ ...timing, statusOf, currentId, pause, changed });
+      }
+      return true;
+    },
     async activeSession(workspaceId, sessions) {
       if (!workspaceId) return null;
       const { metadata, read } = await connection();
+      if (paired && sessions.some(r => r.workspaceId === workspaceId && r.hostId?.startsWith('runtime:')))
+        return paired.active(workspaceId, sessions, read);
       const snapshot = await read('session.tabs.list', { worktree: selector(workspaceId) }, 3000);
       if (!snapshot.activeTabId) return null;
       const tabs = snapshot.tabs.filter(tab => tab.id === snapshot.activeTabId);
@@ -194,6 +207,7 @@ function createLocalRuntime(connect, timing = {}) {
       return matches.length === 1 ? matches[0].id : null;
     },
     async avatar(row) {
+      if (paired && row.hostId?.startsWith('runtime:')) return paired.avatar(row);
       const target = avatarTargets.get(row.botAvatarKey);
       const current = () => {
         const latest = avatarTargets.get(row.botAvatarKey);
@@ -327,12 +341,15 @@ function createLocalRuntime(connect, timing = {}) {
       projected.coverage.unreadUnknown = projected.sessions.filter(row => row.unread === null).length;
       // Inventory calls are serialized by the worker; publish only complete generations.
       avatarTargets = targets;
+      paired?.merge(projected, read);
       return projected;
     },
     async open(row, signal, clickedAt) {
       const { metadata, read: call } = await connection();
-      const read = (method, params, timeout) => call(method, params, timeout, signal);
+      const read = (method, params, timeout, lifetime) => call(method, params, timeout,
+        signal && lifetime ? AbortSignal.any([signal, lifetime]) : signal ?? lifetime);
       if (row.terminalPane) return { ok: false, exact: false, message: 'This terminal pane has no verified current terminal handle; no chat was opened.' };
+      if (paired && row.hostId?.startsWith('runtime:')) return paired.open(row, read, signal);
       const cancelled = () => signal?.aborted === true;
       const failure = message => ({ ok: false, exact: false, message });
       const cancelledResult = () => failure('Navigation cancelled or superseded; no further activation or read mark sent.');
@@ -355,7 +372,7 @@ function createLocalRuntime(connect, timing = {}) {
         return failure('Workspace was replaced. Refresh before retrying.');
       const folder = row.workspaceId.startsWith('folder:');
       const target = !folder && home.identity?.key ? `identity:${home.identity.key}` : selector(row.workspaceId);
-      if (home.identity?.key && !folder && focusedWorkspace(inv, target) !== row.workspaceId)
+      if (home.identity?.key && !folder && matchingWorkspaces(inv, target).length !== 1)
         return failure('Workspace identity is ambiguous. Refresh before retrying.');
       const before = await read('session.tabs.list', { worktree: target });
       let selectedTabId = row.tabId;
@@ -375,8 +392,33 @@ function createLocalRuntime(connect, timing = {}) {
           w.botHome === home.botHome && w.bot === home.bot &&
           (row.tabOnly || w.agents?.filter(agent => agent.paneKey === row.paneKey).length === 1);
       };
+      // Paired Bots live in folders. Keep checking the host until the switch is confirmed.
+      let checkWindow = false;
       const activeWorkspace = async ps => {
-        if (timing.focused) return focusedWorkspace(ps, await timing.focused(signal));
+        if (timing.focused) {
+          const id = await timing.focused(signal);
+          if (!id) return null;
+          const local = matchingWorkspaces(ps, id).filter(w => w.hostId === 'local');
+          checkWindow ||= id.startsWith('folder:');
+          if (paired && checkWindow) return paired.workspace(id, local, read);
+          if (checkWindow) {
+            // A local-only preference doesn't change which host owns the desktop
+            // window. A colliding workspace key alone cannot prove local focus.
+            try {
+              const window = await require('./paired-bots.cjs').focusedWindow(read);
+              if (window === null) return null;
+              if (!window || window.hostId !== 'local' || local.length !== 1) return undefined;
+              const raw = local[0].worktreeId;
+              const expected = raw.startsWith('folder:') ? raw : 'worktree:' + raw;
+              return window.workspaceKey === expected ? raw : null;
+            } catch {
+              // Older local-only hosts can lack window.list. Never fall back
+              // during a run known to have had pairing enabled.
+              if (pairedWasEnabled) return undefined;
+            }
+          }
+          return local.length === 1 ? local[0].worktreeId : undefined;
+        }
         const active = ps.worktrees.filter(workspace => workspace.isActive);
         return active.length === 1 ? active[0].worktreeId : null;
       };
@@ -400,7 +442,13 @@ function createLocalRuntime(connect, timing = {}) {
           return failure('Bot or chat identity changed since this row was listed; refresh before retrying.');
         botProof = { id: bots[0].id, name: bots[0].name, root: bare(shown.orcaSessionId) };
       }
-      const origin = await activeWorkspace(inv);
+      let origin = await activeWorkspace(inv);
+      for (let i = 0; paired && timing.focused && origin === null && i < 8; i++) {
+        await pause(signal);
+        if (cancelled()) return cancelledResult();
+        origin = await activeWorkspace(inv);
+      }
+      if (paired && timing.focused && origin === null) return failure('Workspace focus is not ready. Focus Orca and retry.');
       if (origin === undefined) return failure('Focused workspace is ambiguous or missing. Refresh before retrying.');
       if (origin !== row.workspaceId && !row.botHome) {
         if (cancelled()) return cancelledResult();
@@ -519,4 +567,4 @@ function createLocalRuntime(connect, timing = {}) {
     },
   };
 }
-module.exports = { createLocalRuntime, projectInventory, markedUnread, statusOf, annotateBotHome };
+module.exports = { createLocalRuntime, projectInventory, markedUnread, currentId, statusOf, annotateBotHome };
