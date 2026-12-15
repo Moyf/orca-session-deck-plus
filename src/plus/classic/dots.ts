@@ -1,3 +1,4 @@
+import { tooltipState } from "./tooltip-state";
 import { automaticAvatar, reconcileAvatars } from "./automatic-avatar";
 import { visibleSessions } from "./model";
 import type { Relation, Session, Snapshot } from "./protocol";
@@ -30,6 +31,7 @@ const sessionScroll = element("session-scroll", "div");
 const search = element("search", "input");
 const showNames = element("show-names", "input");
 const showConnections = element("show-connections", "input");
+const showTooltipSetting = element("show-tooltip", "input");
 const hideInactiveBots = element("hide-inactive-bots", "input");
 const hidePausedBots = element("hide-paused-bots", "input");
 const hideSleepingWorkers = element("hide-sleeping-workers", "input");
@@ -114,6 +116,7 @@ const statusLabel: Record<Session["status"], string> = {
 function showTooltip(light: Light) {
   activeTooltip = light;
   if (light.row.id !== activeNode) { activeNode = light.row.id; drawLinks(); }
+  if (!showTooltipSetting.checked) { tooltip.hidden = true; return; }
   const { row, button } = light;
   const context = row.botHome && row.botName ? row.botName : row.branch?.replace(/^(refs\/heads\/|refs\/remotes\/)/, "") || row.workspace;
   const action = pendingOpen?.id === row.id ? "Opening session…" : row.status === "offline" ? "Session is offline" : row.terminalId
@@ -123,8 +126,7 @@ function showTooltip(light: Light) {
           : row.navigation === "workspace" || snapshot?.hostApiOnly ? "Click to open the workspace; select the chat in Orca"
             : row.tabId ? (row.status === "unknown" ? "No confirmed activity · Click to activate this tab" : "Click to activate this tab")
               : "No unique tab or verified saved chat · Click to recheck";
-  const unread = row.unread === true ? "Unread" : row.unread === false ? "Read" : "Unread state unknown";
-  tooltip.textContent = `[${context}] ${row.title}\n${row.botNeedsYou ? (row.status === "working" ? "Needs you · Working" : "Needs you") : statusLabel[row.status]} / ${unread}\n${action}`;
+  tooltip.textContent = `[${context}] ${row.title}\n${tooltipState(row)}\n${action}`;
   tooltip.hidden = false;
   const box = button.getBoundingClientRect();
   const left = Math.max(4, Math.min(box.left, innerWidth - tooltip.offsetWidth - 4));
@@ -407,6 +409,7 @@ try {
   const controls = JSON.parse(localStorage.getItem(preferencesKey) || "null");
   paired.checked = controls?.paired !== false;
   offlineNotices.checked = controls?.offlineNotices === true;
+  showTooltipSetting.checked = controls?.showTooltip !== false;
   const saved = readControls(controls);
   state.value = saved.state; completed.value = saved.completed; layout.value = saved.layout; sort.value = saved.sort;
   showNames.checked = saved.showNames; showConnections.checked = saved.showConnections;
@@ -417,9 +420,10 @@ try {
 filters.addEventListener("input", () => {
   try { localStorage.setItem(preferencesKey, JSON.stringify({ state: state.value, completed: completed.value, layout: layout.value, sort: sort.value,
     paired: paired.checked, offlineNotices: offlineNotices.checked,
-    showNames: showNames.checked, showConnections: showConnections.checked,
+    showNames: showNames.checked, showConnections: showConnections.checked, showTooltip: showTooltipSetting.checked,
     hideInactiveBots: hideInactiveBots.checked, hidePausedBots: hidePausedBots.checked,
     hideSleepingWorkers: hideSleepingWorkers.checked })); } catch { /* No new storage capability. */ }
+  if (!showTooltipSetting.checked) tooltip.hidden = true;
   render();
 });
 paired.addEventListener("change", () => void readDeck(true));

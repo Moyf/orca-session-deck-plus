@@ -29,6 +29,8 @@ function render(name, source) {
         <fieldset class="settings-group">
           <legend>Filters</legend>`);
     source = replaceOne(source, '      <main id="board">', '      <p id="offline-alert" role="status" hidden></p>\n      <main id="board">');
+    source = replaceOne(source, '          <label><input id="show-connections" type="checkbox" checked> Show connections</label>',
+      '          <label><input id="show-connections" type="checkbox" checked> Show connections</label>\n          <label><input id="show-tooltip" type="checkbox" checked> Show tooltip</label>');
     return replaceOne(source.replaceAll('Session Deck', 'Session Deck Plus'),
       'Time range for completed sessions and inactive bots',
       'Per session: last message, then status or creation time. No time? Choose All. Working, Waiting and Needs You bypass time limits.');
@@ -138,13 +140,27 @@ const offlineAlert = element("offline-alert", "p");`);
     '  } catch (error) {\n    if (revision === requestedAt) {\n      noticeError = requestFailure(error, "Could not load the session list.");');
   source = replaceOne(source, '  } catch {\n    if (pendingOpen !== request || panelClosed) return;\n    feedback.textContent = "Navigation was not confirmed.";',
     '  } catch (error) {\n    if (pendingOpen !== request || panelClosed) return;\n    feedback.textContent = requestFailure(error, "Navigation was not confirmed.");');
-  return replaceOne(source, '    ? "Click to focus this terminal" : row.tabId ? "Click to activate this tab" : "Tab activation unavailable";',
+  source = replaceOne(source, '    ? "Click to focus this terminal" : row.tabId ? "Click to activate this tab" : "Tab activation unavailable";',
     '    ? "Click to focus this terminal" : "terminalPane" in row && row.terminalPane === true ? "Exact terminal focus unavailable"\n' +
     '      : row.navigation === "bot" ? "Click to request Bot chat focus"\n' +
     '        : "canReopenChat" in row && row.canReopenChat === true ? "Click to reopen this chat"\n' +
     '          : row.navigation === "workspace" || snapshot?.hostApiOnly ? "Click to open the workspace; select the chat in Orca"\n' +
     '            : row.tabId ? (row.status === "unknown" ? "No confirmed activity · Click to activate this tab" : "Click to activate this tab")\n' +
     '              : "No unique tab or verified saved chat · Click to recheck";');
+  source = 'import { tooltipState } from "./tooltip-state";\n' + source;
+  source = replaceOne(source, 'const showConnections = element("show-connections", "input");',
+    'const showConnections = element("show-connections", "input");\nconst showTooltipSetting = element("show-tooltip", "input");');
+  source = replaceOne(source, '  const { row, button } = light;',
+    '  if (!showTooltipSetting.checked) { tooltip.hidden = true; return; }\n  const { row, button } = light;');
+  source = replaceOne(source, '  const unread = row.unread === true ? "Unread" : row.unread === false ? "Read" : "Unread state unknown";\n  tooltip.textContent = `[${context}] ${row.title}\\n${row.botNeedsYou ? (row.status === "working" ? "Needs you · Working" : "Needs you") : statusLabel[row.status]} / ${unread}\\n${action}`;',
+    '  tooltip.textContent = `[${context}] ${row.title}\\n${tooltipState(row)}\\n${action}`;');
+  source = replaceOne(source, '  offlineNotices.checked = controls?.offlineNotices === true;',
+    '  offlineNotices.checked = controls?.offlineNotices === true;\n  showTooltipSetting.checked = controls?.showTooltip !== false;');
+  source = replaceOne(source, '    showNames: showNames.checked, showConnections: showConnections.checked,',
+    '    showNames: showNames.checked, showConnections: showConnections.checked, showTooltip: showTooltipSetting.checked,');
+  source = replaceOne(source, '    hideSleepingWorkers: hideSleepingWorkers.checked })); } catch { /* No new storage capability. */ }\n  render();',
+    '    hideSleepingWorkers: hideSleepingWorkers.checked })); } catch { /* No new storage capability. */ }\n  if (!showTooltipSetting.checked) tooltip.hidden = true;\n  render();');
+  return source;
 }
 if (mode === '--check') {
   const locked = JSON.parse(readFileSync(lockUrl, 'utf8'));
