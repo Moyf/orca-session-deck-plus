@@ -12,6 +12,22 @@ const agent = { paneKey: 'structured-agent-session-' + sid + ':pane', orcaSessio
 const home = { botHome: true, bot: 'Helper', hostId: 'local', worktreeId: folder, agents: [agent] };
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
 
+test('missing window RPC falls back only with an empty verified environment store and unique local workspace', async () => {
+  let environments = [];
+  let allowed = true;
+  const paired = createPairedBots({ api: { list: async () => environments },
+    authorize: async () => allowed, statusOf, currentId, pause: async () => {} });
+  const missing = async () => { throw Error('unknown method'); };
+  assert.equal(await paired.workspace(folder, [home], missing), folder);
+  assert.equal(await paired.workspace(folder, [home, home], missing), undefined);
+  environments = [host];
+  assert.equal(await paired.workspace(folder, [home], missing), undefined);
+  environments = [];
+  allowed = false;
+  assert.equal(await paired.workspace(folder, [home], missing), undefined);
+  paired.dispose();
+});
+
 async function fixture(options = {}) {
   const bot = { name: home.bot, id: uid(6), folderWorkspaceId: uid(5), hostId: 'local', avatar: options.avatar || 'upload:icon', avatarRevision: 1 };
   const tab = { id: tabId, sessionId: sid, type: 'agent-session', title: 'Topic', isActive: true };

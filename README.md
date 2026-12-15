@@ -15,13 +15,13 @@
 
 齿轮设置里的 **Paired computers** 默认开启 **Show paired Bot chats**。关闭后只显示本机会话，停止远端查询与重试。**Show offline device alerts** 默认关闭，只控制提示，不影响自动重连。
 
-从配对 Bot 切回本机时，Plus 会核对本机 Orca 前台窗口、工作区和配对身份，即使布局缓存为空也能切回。多个窗口无法唯一确认时会停止跳转。
+从配对 Bot 切回本机时，Plus 会核对本机 Orca 前台窗口、工作区和配对身份，即使布局缓存为空也能切回。多个窗口无法唯一确认时会停止跳转。宿主缺少窗口查询接口时，只有配对环境列表可读且为空、本机工作区唯一且权限有效，才使用本机焦点上下文确认；有配对环境或身份不明确时仍安全停止。
 
 Orca 1.4.310 打开配对 Bot 工作区后，可能仍显示之前的标签。多标签时，面板会提示在 Orca 侧栏核对目标聊天，不用缓存推断当前选中项。
 
 ## 自行安装
 
-完整模式面向 **Windows / macOS 桌面 Orca 1.4.297 或更高**。在 [Plus Releases](https://github.com/Moyf/orca-session-deck-plus/releases) 选择明确的版本，按 Orca 提示审核权限，启用后打开右侧 **Session Deck Plus**。预览源码可以单独克隆，在该目录执行 `orca plugin dev load . --json`；请不要复用他人的确认指纹。安装这一版：`orca plugin install Moyf/orca-session-deck-plus@v0.2.4`。
+完整模式面向 **Windows / macOS 桌面 Orca 1.4.297 或更高**。在 [Plus Releases](https://github.com/Moyf/orca-session-deck-plus/releases) 选择明确的版本，按 Orca 提示审核权限，启用后打开右侧 **Session Deck Plus**。预览源码可以单独克隆，在该目录执行 `orca plugin dev load . --json`；请不要复用他人的确认指纹。安装这一版：`orca plugin install Moyf/orca-session-deck-plus@v0.2.5`。
 
 ## 数据和权限
 

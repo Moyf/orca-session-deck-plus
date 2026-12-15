@@ -345,9 +345,23 @@ function createLocalRuntime(connect, timing = {}) {
       return projected;
     },
     async open(row, signal, clickedAt) {
+      const started = Date.now();
+      const log = (stage, result, elapsed) => console.info(`[plus-navigation] stage=${stage} result=${result} elapsed_ms=${elapsed}`);
       const { metadata, read: call } = await connection();
-      const read = (method, params, timeout, lifetime) => call(method, params, timeout,
-        signal && lifetime ? AbortSignal.any([signal, lifetime]) : signal ?? lifetime);
+      const read = async (method, params, timeout, lifetime) => {
+        const at = Date.now();
+        try {
+          const value = await call(method, params, timeout,
+            signal && lifetime ? AbortSignal.any([signal, lifetime]) : signal ?? lifetime);
+          log(method, 'ok', Date.now() - at);
+          return value;
+        } catch (error) {
+          const safe = ['guard', 'transport', 'timeout', 'cancelled', 'response_identity', 'invalid_argument', 'permission_denied', 'not_found', 'rpc_error'];
+          log(method, safe.includes(error?.stage) ? error.stage : 'error', Date.now() - at);
+          throw error;
+        }
+      };
+      log('begin', 'ok', Date.now() - started);
       if (row.terminalPane) return { ok: false, exact: false, message: 'This terminal pane has no verified current terminal handle; no chat was opened.' };
       if (paired && row.hostId?.startsWith('runtime:')) return paired.open(row, read, signal);
       const cancelled = () => signal?.aborted === true;

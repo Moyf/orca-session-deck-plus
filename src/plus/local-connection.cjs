@@ -12,7 +12,7 @@ const { safePath, localAbsolute } = require('./metadata.cjs');
 const reads = new Set(['window.list', 'layout.getRemoteSnapshots', 'worktree.ps', 'session.tabs.listAll', 'session.tabs.list',
   'agentActivity.orchestration', 'agentActivity.marks', 'bots.list', 'bots.chats', 'agent.show', 'bots.avatar.read', 'terminal.resolvePane']);
 const writes = new Set(['terminal.reveal', 'worktree.activate', 'session.tabs.activate', 'agentSession.reveal', 'bots.chats.open', 'agentActivity.setRead']);
-const fail = () => Object.assign(new Error('Local Orca session unavailable.'), { code: 'local_unavailable' });
+const fail = (stage = 'guard') => Object.assign(new Error('Local Orca session unavailable.'), { code: 'local_unavailable', stage });
 function endpointFor(meta, platform = process.platform, profile = process.env.ORCA_USER_DATA_PATH) {
   if (!meta || typeof meta.runtimeId !== 'string' || !/^[\w-]{4,128}$/.test(meta.runtimeId) ||
       !Number.isSafeInteger(meta.pid) || meta.pid < 1 || typeof meta.authToken !== 'string' ||
@@ -63,13 +63,13 @@ function exchange(owner, method, params, timeout, signal) {
     const id = randomUUID();
     const socket = createConnection(owner.endpoint);
     let size = 0, tail = '', settled = false;
-    const finish = (ok, value) => {
+    const finish = (ok, value, stage = 'transport') => {
       if (settled) return;
       settled = true; signal?.removeEventListener('abort', abort); clearTimeout(timer); socket.destroy(); tail = '';
-      if (ok) resolve(value); else reject(fail()); // never expose raw IPC errors or payloads
+      if (ok) resolve(value); else reject(fail(stage)); // never expose raw IPC errors or payloads
     };
-    const timer = setTimeout(() => finish(false), Math.max(1, Math.min(timeout, 15000)));
-    const abort = () => finish(false);
+    const timer = setTimeout(() => finish(false, null, 'timeout'), Math.max(1, Math.min(timeout, 15000)));
+    const abort = () => finish(false, null, 'cancelled');
     if (signal?.aborted) return abort();
     signal?.addEventListener('abort', abort, { once: true });
     socket.once('error', () => finish(false));
@@ -90,7 +90,12 @@ function exchange(owner, method, params, timeout, signal) {
         try {
           const frame = JSON.parse(line);
           if (frame?._keepalive === true) continue;
-          if (frame?.id !== id || frame.ok !== true || frame._meta?.runtimeId !== owner.runtimeId) return finish(false);
+          if (frame?.id !== id || frame._meta?.runtimeId !== owner.runtimeId) return finish(false, null, 'response_identity');
+          if (frame.ok !== true) {
+            const category = ['invalid_argument', 'permission_denied', 'timeout', 'not_found'].includes(frame.error?.code)
+              ? frame.error.code : 'rpc_error';
+            return finish(false, null, category);
+          }
           finish(true, frame.result);
         } catch { finish(false); }
       }

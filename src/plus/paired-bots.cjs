@@ -169,7 +169,18 @@ function createPairedBots({ authorize: allowed, changed, focused, statusOf, curr
     dispose() { lifetime.abort(); entries.clear(); error = null; changed = null; },
     active,
     async workspace(id, local, read) {
-      const window = await readWindow(read);
+      let window;
+      try {
+        window = await readWindow(read);
+      } catch {
+        // Without window.list, a focused workspace is safe only with no paired environments.
+        if (!await authorize(false)) return undefined;
+        api ??= desktop();
+        const environments = await api.list();
+        if (lifetime.signal.aborted || !Array.isArray(environments) || environments.length !== 0 ||
+            !await authorize(false) || local.length !== 1) return undefined;
+        return local[0].worktreeId;
+      }
       if (!window) return window;
       const { hostId, workspaceKey } = window;
       if (hostId === 'local') {
