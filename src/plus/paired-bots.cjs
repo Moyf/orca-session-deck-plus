@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { safePath, uuid } = require('./metadata.cjs');
-const { avatarKey, createBotAvatarCache } = require('./bot-avatar.cjs');
+const { avatarKey, mascotId, createBotAvatarCache } = require('./bot-avatar.cjs');
 
 // Resolve only modules shipped next to the desktop verified by connectLocal.
 function desktop() {
@@ -21,21 +21,27 @@ function desktop() {
   return {
     list: () => listEnvironments(profile),
     client: id => new RuntimeClient(profile, 3000, null, id),
-    mascot(id) {
-      const dir = path.join(root, 'renderer/assets');
-      const name = one(fs.readdirSync(dir).filter(f => /^([A-Z]\d)-[\w-]{8}\.webp$/.exec(f)?.[1] === id));
-      if (!name) return null;
-      const file = path.join(dir, name);
-      if (!safePath(file) || fs.statSync(file).size > 640 * 1024) return null;
-      return 'data:image/webp;base64,' + fs.readFileSync(file).toString('base64');
-    }
+    mascot: readDesktopMascot
   };
 }
 
 const one = list => list.length === 1 ? list[0] : null;
 const clean = s => typeof s === 'string' ? s.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, 160) : '';
 const owner = (bots, workspace) => one(bots.filter(b => b.hostId === 'local' && 'folder:' + b.folderWorkspaceId === workspace));
-const mascot = bot => /^mascot:([A-Z]\d)$/.exec(bot.avatar)?.[1];
+function readDesktopMascot(id) {
+  if (!/^[A-Z]\d$/.test(id)) return null;
+  try {
+    const resources = process.platform === 'win32' ? path.join(path.dirname(process.execPath), 'resources')
+      : process.execPath.replace(/\/Contents\/(?:MacOS\/Orca|Frameworks\/Orca Helper\.app\/Contents\/MacOS\/Orca Helper)$/, '/Contents/Resources');
+    const dir = path.join(resources, 'app.asar.unpacked/out/renderer/assets');
+    const name = one(fs.readdirSync(dir).filter(f => /^([A-Z]\d)-[\w-]{8}\.webp$/.exec(f)?.[1] === id));
+    if (!name) return null;
+    const file = path.join(dir, name);
+    if (!safePath(file) || fs.statSync(file).size > 640 * 1024) return null;
+    return 'data:image/webp;base64,' + fs.readFileSync(file).toString('base64');
+  } catch { return null; }
+}
+const mascot = mascotId;
 function portrait(host, bot) {
   const version = mascot(bot) || avatarKey(bot);
   return version && createHash('sha256').update(JSON.stringify([host.id, host.runtimeId, host.pairingRevision,
@@ -253,4 +259,4 @@ function createPairedBots({ authorize: allowed, changed, focused, statusOf, curr
     }
   };
 }
-module.exports = { createPairedBots, focusedWindow };
+module.exports = { createPairedBots, focusedWindow, readDesktopMascot };

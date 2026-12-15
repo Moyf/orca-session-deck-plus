@@ -6,10 +6,14 @@ const PNG = Buffer.from('89504e470d0a1a0a', 'hex');
 
 function avatarKey(bot) {
   if (typeof bot.id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(bot.id) ||
-      typeof bot.avatar !== 'string' || !bot.avatar.startsWith('upload:') || bot.avatar.length > 256) return null;
+      typeof bot.avatar !== 'string' || bot.avatar.length > 256 ||
+      (!bot.avatar.startsWith('upload:') && !mascotId(bot))) return null;
   const revision = Number.isSafeInteger(bot.avatarRevision) ? bot.avatarRevision : null;
   const epoch = typeof bot.avatarRevisionEpoch === 'string' && bot.avatarRevisionEpoch.length <= 64 ? bot.avatarRevisionEpoch : null;
   return createHash('sha256').update(JSON.stringify([bot.id, bot.avatar, epoch, revision])).digest('hex');
+}
+function mascotId(bot) {
+  return typeof bot.avatar === 'string' ? /^mascot:([A-Z]\d)$/.exec(bot.avatar)?.[1] : undefined;
 }
 function pngSource(value) {
   if (typeof value !== 'string' || value.length > Math.ceil(MAX_BYTES / 3) * 4 ||
@@ -40,7 +44,9 @@ function createBotAvatarCache({ now = Date.now } = {}) {
       cache.delete(oldest[0]);
     }
     const entry = { pending: true, until: 0, result: null };
-    entry.result = Promise.resolve().then(load).then(x => x === 'retry' ? x : pngSource(x?.png), () => null).then(source => {
+    entry.result = Promise.resolve().then(load).then(x => x === 'retry' ? x :
+      typeof x === 'string' && x.length <= Math.ceil(MAX_BYTES / 3) * 4 + 23 &&
+      /^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(x) ? x : pngSource(x?.png), () => null).then(source => {
       entry.pending = false;
       entry.until = now() + (source === 'retry' ? 0 : source ? 30_000 : 5_000);
       return source;
@@ -49,4 +55,4 @@ function createBotAvatarCache({ now = Date.now } = {}) {
     return entry.result;
   };
 }
-module.exports = { avatarKey, createBotAvatarCache, pngSource };
+module.exports = { avatarKey, mascotId, createBotAvatarCache, pngSource };

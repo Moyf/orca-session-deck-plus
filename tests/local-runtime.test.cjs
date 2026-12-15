@@ -381,6 +381,31 @@ test('local canonical Bot portrait uses only the owner avatar RPC, deduplicated 
   assert.equal(assets,3);
 });
 
+test('local built-in portrait resolves the stable mascot ID without reading the uploaded avatar', async () => {
+  const bot = {id:'the-bot', hostId:'local', folderWorkspaceId:'demo', name:'Fixture', avatar:'mascot:A1'};
+  let reads = 0, assets = 0;
+  const runtime = createLocalRuntime(async () => ({metadata:{runtimeId:'fixture-host'},read:async method => {
+    switch (method) {
+      case 'worktree.ps': return {worktrees:[{...workspace, botHome:true, bot:bot.name}]};
+      case 'session.tabs.listAll': return tabs;
+      case 'bots.list': return {bots:[bot]};
+      case 'bots.chats': return {bot:bot.name,chats:[{id:'root',home:true,closed:false}]};
+      case 'agent.show': return {kind:'chat',orcaSessionId:'root',places:[{hostId:'local',worktreeId:workspace.worktreeId,paneKey:pane}]};
+      case 'bots.avatar.read': reads++; return {};
+      default: return {};
+    }
+  }}), {readMascot:id => { assets++; return id === 'A1' ? 'data:image/webp;base64,QUJDRA==' : null; }});
+  const row = (await runtime.inventory()).sessions[0];
+  assert.match(row.botAvatarKey,/^[a-f0-9]{64}$/);
+  assert.equal(await runtime.avatar(row), 'data:image/webp;base64,QUJDRA==');
+  assert.equal(await runtime.avatar(row), 'data:image/webp;base64,QUJDRA==');
+  assert.equal(assets, 1);
+  assert.equal(reads, 0);
+  bot.avatar = 'mascot:../A1';
+  assert.equal((await runtime.inventory()).sessions[0].botAvatarKey, undefined);
+  assert.equal(await runtime.avatar(row), null);
+});
+
 test('portrait reads span atomic inventory swaps but not replacement, missing proof or revoked grants', async () => {
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
   const bot = {id:'fixture', hostId:'local', folderWorkspaceId:'demo', name:'Fixture', avatar:'upload:one', avatarRevision:1};

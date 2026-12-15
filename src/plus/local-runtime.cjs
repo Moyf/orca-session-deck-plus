@@ -1,7 +1,8 @@
 // Inventory and navigation from Moyf/orca-session-deck v0.1.3 (MIT).
 // Transport intentionally scoped to Session Deck Plus; never shared with the catalog edition.
 const { connectLocal } = require('./local-connection.cjs');
-const { avatarKey, createBotAvatarCache } = require('./bot-avatar.cjs');
+const { avatarKey, mascotId, createBotAvatarCache } = require('./bot-avatar.cjs');
+const { readDesktopMascot } = require('./paired-bots.cjs');
 const { readSessionTimestamps } = require('./native-timestamps.cjs');
 const { annotateChatAttention, readChatAttention } = require('./bot-attention.cjs');
 
@@ -227,9 +228,12 @@ function createLocalRuntime(connect, timing = {}) {
             const exact = roster.filter(bot => bot.id === target.botId);
             return exact.length === 1 && exact[0].hostId === 'local' &&
               'folder:' + exact[0].folderWorkspaceId === target.workspaceId &&
-              avatarKey(exact[0]) === row.botAvatarKey;
+              avatarKey(exact[0]) === row.botAvatarKey ? exact[0] : null;
           };
-          if (!await matches()) return null;
+          const bot = await matches();
+          if (!bot) return null;
+          const builtin = mascotId(bot);
+          if (builtin) return (timing.readMascot || readDesktopMascot)(builtin);
           let image;
           try {
             image = await read('bots.avatar.read', { botId: target.botId }, 3000);
