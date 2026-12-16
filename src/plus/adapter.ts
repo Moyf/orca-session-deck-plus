@@ -15,6 +15,7 @@ export function createPlusAdapter(orca: OrcaWorkerApi, overrides: { runtime?: Lo
   const canRead = () => granted("agent:read") && granted("workspace:read");
   const canWrite = () => canRead() && granted("workspace:write");
   const native = overrides.runtime ?? createLocalRuntime(undefined, {
+    storage: orca.grantedCapabilities.includes("storage:own") ? orca.storage : undefined,
     authorize: async write => write ? canWrite() : canRead(),
     focused: async signal => (await orca.host.call("workspace.readContext", undefined, { signal }))?.workspaceId,
     openFolder: async (workspaceId, signal) => canWrite() && !signal?.aborted &&

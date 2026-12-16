@@ -8,6 +8,7 @@ export type LocalRuntime = {
   open(row: Session, signal?: AbortSignal, clickedAt?: number): Promise<Navigation>;
 };
 export function createLocalRuntime(connect?: undefined, options?: {
+  storage?: import("orca/worker").OrcaWorkerApi["storage"];
   authorize(write: boolean): Promise<boolean>;
   focused(signal?: AbortSignal): Promise<string | undefined>;
   openFolder(workspaceId: string, signal?: AbortSignal): Promise<boolean>;

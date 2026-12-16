@@ -255,7 +255,7 @@ function createLocalRuntime(connect, timing = {}) {
       const { metadata, read } = await connection();
       const [inventory, tabs, contexts, marks, roster] = await Promise.all([
         read('worktree.ps', { limit: 10000 }), read('session.tabs.listAll'),
-        read('agentActivity.orchestration', {}).catch(() => ({ contexts: {} })),
+        read('agentActivity.orchestration', {}).catch(() => ({})),
         read('agentActivity.marks', {}).catch(() => ({ marks: null })),
         read('bots.list').catch(() => ({ bots: [] })),
       ]);
@@ -344,6 +344,11 @@ function createLocalRuntime(connect, timing = {}) {
         ? timing.readChatAttention?.(pairs, now())
         : readChatAttention(process.env.ORCA_USER_DATA_PATH, pairs, now()));
       projected.coverage.unreadUnknown = projected.sessions.filter(row => row.unread === null).length;
+      if (!connect && timing.storage && contexts.contexts && !inventory.truncated &&
+          !projected.coverage.ambiguous && await timing.authorize(false)) {
+        await require('./ownership.cjs').remember(process.env.ORCA_USER_DATA_PATH, projected,
+          tabs.snapshots || [], timing.storage);
+      }
       // Inventory calls are serialized by the worker; publish only complete generations.
       avatarTargets = targets;
       paired?.merge(projected, read);
