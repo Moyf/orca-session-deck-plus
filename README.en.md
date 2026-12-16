@@ -2,6 +2,8 @@
 
 [简体中文](README.md) · English
 
+[![Orca 1.4.297+](https://img.shields.io/badge/Orca-1.4.297%2B-8baf40)](https://orca.dev/) [![GitHub release](https://img.shields.io/github/v/release/Moyf/orca-session-deck-plus?color=8baf40)](https://github.com/Moyf/orca-session-deck-plus/releases/latest) [![License: MIT](https://img.shields.io/badge/license-MIT-8baf40)](LICENSE)
+
 ![Session Deck Plus showing session lights, task connections, and filters](docs/assets/session-deck-plus-cover.png)
 
 See your chats, Bots, and terminals in Orca’s right sidebar. Check the status dots and click one to jump to its session.
@@ -22,4 +24,10 @@ Review the permissions in Orca, enable the plugin, and open **Session Deck Plus*
 
 Plus keeps the classic Session Deck layout and is available only by manual installation. For the Orca catalog edition, use [Session Deck Public](https://orca.dev/plugins/moyf/orca-session-deck). They are separate plugins; enable just one to avoid duplicate panels and status indicators.
 
-[Releases](https://github.com/Moyf/orca-session-deck-plus/releases) · [Changelog](CHANGELOG.md) · [Privacy, troubleshooting and development (Chinese)](docs/guide.md) · [MIT license](LICENSE)
+## Version history
+
+- [v0.2.8](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.8): Restore verified local Bot task links after they expire from the live view.
+- [v0.2.7](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.7): Focus local chat tabs across windows and turn off hover tips.
+- [v0.2.6](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.6): Restore Orca’s built-in mascot avatars for local Bots.
+
+[Releases](https://github.com/Moyf/orca-session-deck-plus/releases) · [Changelog](CHANGELOG.md) · [Privacy, troubleshooting and development (Chinese)](docs/guide.md) · [MIT license](LICENSE) · [Star History](https://www.star-history.com/#Moyf/orca-session-deck-plus&Date)

@@ -2,6 +2,8 @@
 
 简体中文 · [English](README.en.md)
 
+[![Orca 1.4.297+](https://img.shields.io/badge/Orca-1.4.297%2B-8baf40)](https://orca.dev/) [![GitHub release](https://img.shields.io/github/v/release/Moyf/orca-session-deck-plus?color=8baf40)](https://github.com/Moyf/orca-session-deck-plus/releases/latest) [![License: MIT](https://img.shields.io/badge/license-MIT-8baf40)](LICENSE)
+
 ![Session Deck Plus：会话状态灯、任务连线及筛选设置](docs/assets/session-deck-plus-cover.png)
 
 在 Orca 右侧栏查看 Chat、Bot 和终端。看灯辨状态，点灯回到对应会话。
@@ -22,4 +24,10 @@ orca plugin install Moyf/orca-session-deck-plus@v0.2.8
 
 Plus 延续经典 Session Deck 界面，仅供手动安装，不上 Orca 插件目录。想从目录安装，请用 [Session Deck Public](https://orca.dev/plugins/moyf/orca-session-deck)。两版独立，建议只启用一个。
 
-[下载与版本](https://github.com/Moyf/orca-session-deck-plus/releases) · [更新日志](CHANGELOG.md) · [数据与权限、排查和开发](docs/guide.md) · [MIT 许可](LICENSE)
+## 版本简史
+
+- [v0.2.8](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.8)：记住已验证的本机 Bot 派发关系，让过期的任务连线可以恢复。
+- [v0.2.7](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.7)：支持本机聊天跨窗口聚焦，并可关闭悬浮提示。
+- [v0.2.6](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.6)：恢复本机 Bot 的 Orca 内置吉祥物头像。
+
+[下载与版本](https://github.com/Moyf/orca-session-deck-plus/releases) · [更新日志](CHANGELOG.md) · [数据与权限、排查和开发](docs/guide.md) · [MIT 许可](LICENSE) · [Star History](https://www.star-history.com/#Moyf/orca-session-deck-plus&Date)
