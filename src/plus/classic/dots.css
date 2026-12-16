@@ -66,8 +66,12 @@ header:has(#refresh[data-state="failed"]) #refresh-status { color: var(--orca-de
   padding-bottom: 4px;
 }
 .settings-group label:has(#hide-sleeping-workers) { grid-column: 1 / -1; }
-.settings-group label:has(#layout, #sort) { flex-direction: row; align-items: center; gap: 6px; white-space: nowrap; }
-.settings-group :is(#layout, #sort) { flex: 1 1 0; width: 0; min-width: 0; }
+.settings-group label:has(#layout, #sort, #state, #completed) { flex-direction: row; align-items: center; gap: 6px; white-space: nowrap; }
+.settings-group :is(#layout, #sort, #state, #completed) { flex: 1 1 0; width: 0; min-width: 0; }
+.settings-group:has(#state) { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
+@container (width < 336px) {
+  .settings-group:has(#state) { grid-template-columns: minmax(0, 1fr); }
+}
 @container (width < 296px) {
   .settings-group { grid-template-columns: minmax(0, 1fr); }
   .settings-group label:has(select) { flex-direction: row; align-items: center; justify-content: space-between; }

@@ -6,7 +6,7 @@ index df829d1..256581c 100644
 -#filters { display: flex; flex-shrink: 0; flex-direction: column; gap: 8px; margin: 4px 0 0; padding-bottom: 8px; border-bottom: 1px solid var(--orca-border, GrayText); font-size: 12px; }
 +#filters { display: flex; flex-shrink: 0; flex-direction: column; gap: 8px; margin: 4px 0 0; padding-bottom: 8px; border-bottom: 0; font-size: 12px; }
 +#settings-options:not([hidden]) { padding-bottom: 8px; border-bottom: 1px solid var(--orca-border, GrayText); }
-@@ -25,5 +26,96 @@
+@@ -25,5 +26,100 @@
 -#settings-options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; max-height: 40dvh; overflow-y: auto; }
 -#filters label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 -.filter-options { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 6px 12px; }
@@ -55,8 +55,12 @@ index df829d1..256581c 100644
 +  padding-bottom: 4px;
 +}
 +.settings-group label:has(#hide-sleeping-workers) { grid-column: 1 / -1; }
-+.settings-group label:has(#layout, #sort) { flex-direction: row; align-items: center; gap: 6px; white-space: nowrap; }
-+.settings-group :is(#layout, #sort) { flex: 1 1 0; width: 0; min-width: 0; }
++.settings-group label:has(#layout, #sort, #state, #completed) { flex-direction: row; align-items: center; gap: 6px; white-space: nowrap; }
++.settings-group :is(#layout, #sort, #state, #completed) { flex: 1 1 0; width: 0; min-width: 0; }
++.settings-group:has(#state) { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
++@container (width < 336px) {
++  .settings-group:has(#state) { grid-template-columns: minmax(0, 1fr); }
++}
 +@container (width < 296px) {
 +  .settings-group { grid-template-columns: minmax(0, 1fr); }
 +  .settings-group label:has(select) { flex-direction: row; align-items: center; justify-content: space-between; }
@@ -108,14 +112,14 @@ index df829d1..256581c 100644
 +@media (forced-colors: none) and (prefers-reduced-motion: no-preference) {
 +  .settings-group input::before { transition: opacity 140ms ease-out, transform 140ms ease-out; }
 +}
-@@ -64,3 +156,3 @@ header:has(#refresh[data-state="failed"]) #refresh-status { color: var(--orca-de
+@@ -64,3 +160,3 @@ header:has(#refresh[data-state="failed"]) #refresh-status { color: var(--orca-de
 -  width: 9px;
 -  height: 8px;
 -  background: #e99598;
 +  width: 7px;
 +  height: 6px;
 +  background: #e6797d;
-@@ -125,0 +218,2 @@ header:has(#refresh[data-state="failed"]) #refresh-status { color: var(--orca-de
+@@ -125,0 +222,2 @@ header:has(#refresh[data-state="failed"]) #refresh-status { color: var(--orca-de
 +
 +#search-slot { flex: 1 1 100%; min-width: 0; }
 diff --git a/src/dots.html b/src/dots.html
