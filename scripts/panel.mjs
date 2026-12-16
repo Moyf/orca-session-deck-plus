@@ -21,13 +21,8 @@ function replaceOne(text, old, replacement) {
 }
 function render(name, source) {
   if (name === 'dots.html') {
-    source = replaceOne(source, '          <legend>Filters</legend>',
-      `          <legend>Paired computers</legend>
-          <label><input id="paired" type="checkbox" checked> Show paired Bot chats</label>
-          <label><input id="offline-notices" type="checkbox"> Show offline device alerts</label>
-        </fieldset>
-        <fieldset class="settings-group">
-          <legend>Filters</legend>`);
+    source = replaceOne(source, '      </div>\n      <input id="search"',
+      "        <fieldset class=\"settings-group\">\n          <legend>Paired computers</legend>\n          <label title=\"Show Bot chats from paired computers\"><input id=\"paired\" type=\"checkbox\" checked> Paired Bot chats</label>\n          <label title=\"Show alerts for offline paired computers\"><input id=\"offline-notices\" type=\"checkbox\"> Offline alerts</label>\n        </fieldset>\n      </div>\n      <input id=\"search\"");
     source = replaceOne(source, '      <main id="board">', '      <p id="offline-alert" role="status" hidden></p>\n      <main id="board">');
     source = replaceOne(source, '          <label><input id="show-connections" type="checkbox" checked> Show connections</label>',
       '          <label><input id="show-connections" type="checkbox" checked> Show connections</label>\n          <label><input id="show-tooltip" type="checkbox" checked> Show tooltip</label>');
