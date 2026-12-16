@@ -11,7 +11,7 @@ const { safePath, localAbsolute } = require('./metadata.cjs');
 
 const reads = new Set(['window.list', 'layout.getRemoteSnapshots', 'worktree.ps', 'session.tabs.listAll', 'session.tabs.list',
   'agentActivity.orchestration', 'agentActivity.marks', 'bots.list', 'bots.chats', 'agent.show', 'bots.avatar.read', 'terminal.resolvePane']);
-const writes = new Set(['terminal.reveal', 'worktree.activate', 'session.tabs.activate', 'agentSession.reveal', 'bots.chats.open', 'agentActivity.setRead']);
+const writes = new Set(['window.focus', 'terminal.reveal', 'worktree.activate', 'session.tabs.activate', 'agentSession.reveal', 'bots.chats.open', 'agentActivity.setRead']);
 const fail = (stage = 'guard') => Object.assign(new Error('Local Orca session unavailable.'), { code: 'local_unavailable', stage });
 function endpointFor(meta, platform = process.platform, profile = process.env.ORCA_USER_DATA_PATH) {
   if (!meta || typeof meta.runtimeId !== 'string' || !/^[\w-]{4,128}$/.test(meta.runtimeId) ||

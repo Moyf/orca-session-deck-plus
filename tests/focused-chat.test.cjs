@@ -41,9 +41,9 @@ async function navigate(mode) {
       case 'window.list': {
         // The window can lag behind the plugin context in either direction.
         if (mode === 'transient' && clock < 500) return { windows: [] };
-        if (mode === 'folder') throw Error('Legacy host has no window.list');
+        if (mode === 'folder') throw Object.assign(Error('Legacy host has no window.list'), { stage: 'not_found' });
         const activeWorkspace = requested && clock >= 7500
-          ? { hostId: 'local', workspaceKey: folder ? id : 'worktree:' + id }
+          ? { hostId: 'local', workspaceKey: id }
           : mode === 'local-folder-to-git' ? { hostId: 'local', workspaceKey: remote }
             : { hostId: 'runtime:' + (mode === 'swapped' ? uid(8) : host.id), workspaceKey: remote };
         const w = { kind: 'main', live: true, focused: mode !== 'unfocused', view: { activeWorkspace } };

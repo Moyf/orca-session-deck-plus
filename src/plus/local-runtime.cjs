@@ -1,5 +1,6 @@
 // Inventory and navigation from Moyf/orca-session-deck v0.1.3 (MIT).
 // Transport intentionally scoped to Session Deck Plus; never shared with the catalog edition.
+const { prepareWindow } = require('./window-route.cjs');
 const { connectLocal } = require('./local-connection.cjs');
 const { avatarKey, mascotId, createBotAvatarCache } = require('./bot-avatar.cjs');
 const { readDesktopMascot } = require('./paired-bots.cjs');
@@ -412,7 +413,14 @@ function createLocalRuntime(connect, timing = {}) {
       };
       // Paired Bots live in folders. Keep checking the host until the switch is confirmed.
       let checkWindow = false;
-      const activeWorkspace = async ps => {
+      let route, activeTab;
+      const activeWorkspace = async (ps, tabs = before) => {
+        activeTab = tabs.activeTabId;
+        if (route?.selection) {
+          const selected = await route.selection(tabs, selectedTabId);
+          activeTab = selected?.tab;
+          return selected?.workspace;
+        }
         if (timing.focused) {
           const id = await timing.focused(signal);
           if (!id) return null;
@@ -428,7 +436,7 @@ function createLocalRuntime(connect, timing = {}) {
               if (!window || window.hostId !== 'local' || local.length !== 1) return undefined;
               const raw = local[0].worktreeId;
               const expected = raw.startsWith('folder:') ? raw : 'worktree:' + raw;
-              return window.workspaceKey === expected ? raw : null;
+              return window.workspaceKey === raw || window.workspaceKey === expected ? raw : null;
             } catch {
               // Older local-only hosts can lack window.list. Never fall back
               // during a run known to have had pairing enabled.
@@ -460,7 +468,12 @@ function createLocalRuntime(connect, timing = {}) {
           return failure('Bot or chat identity changed since this row was listed; refresh before retrying.');
         botProof = { id: bots[0].id, name: bots[0].name, root: bare(shown.orcaSessionId) };
       }
+      if (timing.focused) {
+        route = await prepareWindow({ read, row, before, cancelled, pause: () => pause(signal) });
+        if (!route || cancelled()) return failure('Cannot verify the owning Orca window. Refresh before retrying.');
+      }
       let origin = await activeWorkspace(inv);
+      const originTab = activeTab;
       for (let i = 0; paired && timing.focused && origin === null && i < 8; i++) {
         await pause(signal);
         if (cancelled()) return cancelledResult();
@@ -506,7 +519,10 @@ function createLocalRuntime(connect, timing = {}) {
         return failure('Another tab was selected; pending activation cancelled.');
       const readyWorkspace = await read('worktree.ps', { limit: 10000 }, 3000);
       if (cancelled()) return cancelledResult();
-      const readyActive = await activeWorkspace(readyWorkspace);
+      const readyActive = await activeWorkspace(readyWorkspace, readyTabs);
+      const readyTab = activeTab;
+      if (route?.selection && readyTab !== originTab && readyTab !== selectedTabId)
+        return failure('Window tab changed before activation; navigation cancelled.');
       if (cancelled()) return cancelledResult();
       if (!exactWorkspace(readyWorkspace) || (!botProof && readyActive !== row.workspaceId) ||
           (botProof && readyActive !== row.workspaceId && readyActive !== origin))
@@ -542,15 +558,15 @@ function createLocalRuntime(connect, timing = {}) {
         }
         const awaitingTab = restore && !selectedTabId && absent(after);
         if ((!awaitingTab && !exactTab(after)) || !exactWorkspace(ps)) return failure('Exact chat identity changed after activation; success cannot be confirmed.');
-        const active = await activeWorkspace(ps);
+        const active = await activeWorkspace(ps, after);
         if (now() >= deadline || active === undefined) break;
         const workspaceActive = active === row.workspaceId;
         if (workspaceActive) reachedWorkspace = true;
         else if (reachedWorkspace || (active && active !== origin))
           return failure('Another workspace was selected; navigation confirmation cancelled.');
-        if (after.activeTabId !== selectedTabId && (confirmed || after.activeTabId !== readyTabs.activeTabId))
+        if (activeTab !== selectedTabId && (confirmed || activeTab !== readyTab))
           return failure('Another tab was selected; navigation confirmation cancelled.');
-        confirmed = selectedTabId && after.activeTabId === selectedTabId && workspaceActive ? confirmed + 1 : 0;
+        confirmed = selectedTabId && activeTab === selectedTabId && workspaceActive ? confirmed + 1 : 0;
         lastWorkspace = ps; lastTabs = after;
         if (confirmed >= 2) break;
         await pause(signal);
@@ -566,7 +582,8 @@ function createLocalRuntime(connect, timing = {}) {
         const finalTabs = await read('session.tabs.list', { worktree: target }, 3000);
         const finalWorkspace = await read('worktree.ps', { limit: 10000 }, 3000);
         if (cancelled()) return cancelledResult();
-        if (!exactTab(finalTabs) || finalTabs.activeTabId !== selectedTabId || !exactWorkspace(finalWorkspace) || await activeWorkspace(finalWorkspace) !== row.workspaceId)
+        if (!exactTab(finalTabs) || !exactWorkspace(finalWorkspace) ||
+            await activeWorkspace(finalWorkspace, finalTabs) !== row.workspaceId || activeTab !== selectedTabId)
           return failure('Bot selection changed during identity confirmation; no read mark sent.');
         lastWorkspace = finalWorkspace; lastTabs = finalTabs;
       }
