@@ -10,7 +10,7 @@
 
 - **快速找会话**：搜索标题，按最近消息或创建时间排序，用状态和时间范围筛选。
 - **切到对应窗口**：Orca 1.4.310 起，本机聊天可跳转到主窗口或独立窗口，不移动标签；只有确认选中目标才会标记已读。多窗口聚焦暂不支持远程 Bot 和终端。
-- **查看配对电脑上的 Bot**：可按机器名搜索；只想看本机时，在 **Paired computers** 关闭 **Show paired Bot chats**。
+- **查看配对电脑上的 Bot**：可按机器名搜索；只想看本机时，在 **Paired computers** 关闭 **Paired Bot chats**。
 
 ## 安装
 
@@ -26,6 +26,7 @@ Plus 延续经典 Session Deck 界面，仅供手动安装，不上 Orca 插件�
 
 ## 版本简史
 
+- [v0.2.9](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.9)：更新设置复选框样式，把布局、排序和筛选排得更紧凑。
 - [v0.2.8](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.8)：记住已验证的本机 Bot 派发关系，让过期的任务连线可以恢复。
 - [v0.2.7](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.7)：支持本机聊天跨窗口聚焦，并可关闭悬浮提示。
 - [v0.2.6](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.6)：恢复本机 Bot 的 Orca 内置吉祥物头像。

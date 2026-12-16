@@ -14,7 +14,7 @@
 
 限时范围不显示缺少可信时间的会话，选 **All** 可找回。**Working、Waiting、Needs You** 不受时间限制；**Hidden** 只保留这些例外。**State**、搜索、隐藏已暂停 Bot 与非活动 worker 仍各自生效。**Hide inactive bots** 额外按已验证的 Bot 和关联任务判断整组是否不活跃，不能绕过逐条时间筛选。
 
-齿轮设置里的 **Paired computers** 默认开启 **Show paired Bot chats**。关闭后只显示本机会话，停止远端查询与重试。**Show offline device alerts** 默认关闭，只控制提示，不影响自动重连。
+齿轮设置里的 **Paired computers** 默认开启 **Paired Bot chats**。关闭后只显示本机会话，停止远端查询与重试。**Offline alerts** 默认关闭，只控制提示，不影响自动重连。
 
 在 Orca 1.4.310 及以上版本，点击本机聊天时会按工作区或标签组归属聚焦对应的已打开窗口。独立标签窗口使用自己的选择状态，不移动标签；若归属发生变化或无法确认，不会把这次跳转标记为成功。这一功能不包含跨窗口的远程 Bot 或终端跳转。
 

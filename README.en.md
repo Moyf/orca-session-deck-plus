@@ -10,7 +10,7 @@ See your chats, Bots, and terminals in Orca’s right sidebar. Check the status 
 
 - **Find sessions fast.** Search titles, sort by last message or creation time, and filter by status or time range.
 - **Jump to the right window.** On Orca 1.4.310+, local chat clicks can focus the main or a detached window without moving tabs. Plus only marks a chat as read after confirming the selection. Cross-window navigation for remote Bots and terminals is not included.
-- **See Bots on paired computers.** Search by computer name, or turn off **Show paired Bot chats** under **Paired computers** to show only local sessions.
+- **See Bots on paired computers.** Search by computer name, or turn off **Paired Bot chats** under **Paired computers** to show only local sessions.
 
 ## Install
 
@@ -26,6 +26,7 @@ Plus keeps the classic Session Deck layout and is available only by manual insta
 
 ## Version history
 
+- [v0.2.9](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.9): Refine settings checkboxes and make layout, sorting and filters more compact.
 - [v0.2.8](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.8): Restore verified local Bot task links after they expire from the live view.
 - [v0.2.7](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.7): Focus local chat tabs across windows and turn off hover tips.
 - [v0.2.6](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.6): Restore Orca’s built-in mascot avatars for local Bots.
