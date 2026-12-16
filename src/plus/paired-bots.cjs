@@ -192,7 +192,7 @@ function createPairedBots({ authorize: allowed, changed, focused, statusOf, curr
       if (hostId === 'local') {
         if (local.length > 1) return undefined;
         const raw = one(local)?.worktreeId;
-        return raw && workspaceKey === (raw.startsWith('folder:') ? raw : 'worktree:' + raw) ? raw : null;
+        return raw && (workspaceKey === raw || !raw.startsWith('folder:') && workspaceKey === 'worktree:' + raw) ? raw : null;
       }
       // A paired origin may have no cached layout. Never use it as a local target.
       if (workspaceKey !== id) return null;
