@@ -37,11 +37,6 @@
           <label><input id="show-tooltip" type="checkbox" checked> Show tooltip</label>
         </fieldset>
         <fieldset class="settings-group">
-          <legend>Paired computers</legend>
-          <label><input id="paired" type="checkbox" checked> Show paired Bot chats</label>
-          <label><input id="offline-notices" type="checkbox"> Show offline device alerts</label>
-        </fieldset>
-        <fieldset class="settings-group">
           <legend>Filters</legend>
           <label>State <select id="state">
             <option value="all">All</option><option value="working">Working</option><option value="waiting">Waiting</option>
@@ -56,6 +51,11 @@
           <label><input id="hide-inactive-bots" type="checkbox" title="Uses Time range; All or Hidden disables time-based hiding"> Hide inactive bots</label>
           <label><input id="hide-paused-bots" type="checkbox"> Hide paused bots</label>
           <label><input id="hide-sleeping-workers" type="checkbox"> Hide inactive worker workspaces</label>
+        </fieldset>
+        <fieldset class="settings-group">
+          <legend>Paired computers</legend>
+          <label title="Show Bot chats from paired computers"><input id="paired" type="checkbox" checked> Paired Bot chats</label>
+          <label title="Show alerts for offline paired computers"><input id="offline-notices" type="checkbox"> Offline alerts</label>
         </fieldset>
       </div>
       <input id="search" type="search" aria-label="Find sessions" placeholder="Find sessions">

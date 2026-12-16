@@ -1,10 +1,10 @@
 {
   "upstream": "a03f66cecb53a4c53b9e23f3045ae0ab665afdd7",
-  "privateOverlaySha256": "6dda436ed39ce47c1787d21a06e1ee9733bcbccd1884556c9033616efc878d7a",
+  "privateOverlaySha256": "12ad45b66d915d52f3899e6a821aab952b09509b0a987cbbe98642430306a15e",
   "files": {
     "bot-layout.ts": "2a1fc3e48510195256582a113cb20fc0c17ec3e89240775254b53f899c718382",
-    "dots.css": "8f2e0670c1ef6ac19bd3cba8d5658672ee3284e4f2089ccaf70d12604907c9ae",
-    "dots.html": "10044ae0642159aa8399f633cb7903010dff1590b5dc4ddf2d17c9e4daac8fa0",
+    "dots.css": "fa93ebca33c268333f6cb09ef9ebb54d84999b2a4ac395d5a5dd7ea42fa9089a",
+    "dots.html": "e78326b89d90375fb1f97b012b68264cc335934b2320e4278e670d8d1afaeae4",
     "dots.ts": "fb507b5bd81ae13e7a938a2d597e23d10be2b1b0dcd4bf57a0041c5393a1b6e3",
     "inventory-view.ts": "836930b3220756d778ebcca2cbc18ce2aa8ee4e0c3f99af7fdc003297715026d",
     "light-visuals.ts": "fc171b48670ccb104f91ced3c2844af96e0586d675e0542c8ec09fe269f90b0b",
