@@ -24,7 +24,7 @@ Orca 1.4.310 打开配对 Bot 工作区后，可能仍显示之前的标签。�
 
 ## 自行安装
 
-完整模式面向 **Windows / macOS 桌面 Orca 1.4.297 或更高**。在 [Plus Releases](https://github.com/Moyf/orca-session-deck-plus/releases) 选择明确的版本，按 Orca 提示审核权限，启用后打开右侧 **Session Deck Plus**。预览源码可以单独克隆，在该目录执行 `orca plugin dev load . --json`；请不要复用他人的确认指纹。安装这一版：`orca plugin install Moyf/orca-session-deck-plus@v0.2.6`。
+完整模式面向 **Windows / macOS 桌面 Orca 1.4.297 或更高**。在 [Plus Releases](https://github.com/Moyf/orca-session-deck-plus/releases) 选择明确的版本，按 Orca 提示审核权限，启用后打开右侧 **Session Deck Plus**。预览源码可以单独克隆，在该目录执行 `orca plugin dev load . --json`；请不要复用他人的确认指纹。安装这一版：`orca plugin install Moyf/orca-session-deck-plus@v0.2.7`。
 
 ## 数据和权限
 
