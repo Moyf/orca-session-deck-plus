@@ -17,7 +17,7 @@
 需要 Windows 或 macOS 桌面版 Orca **1.4.297+**。打开 Orca，在终端运行：
 
 ```sh
-orca plugin install Moyf/orca-session-deck-plus@v0.2.8
+orca plugin install Moyf/orca-session-deck-plus@v0.2.9
 ```
 
 按 Orca 提示审核权限并启用插件，再打开右侧栏的 **Session Deck Plus**。列表太短？在 **Filters → Time range** 选 **All**。想关掉悬浮提示？在 **Display** 关闭 **Show tooltip**。
