@@ -23,11 +23,103 @@ header:has(#refresh[data-state="failed"]) #refresh-status { color: var(--orca-de
 @media (prefers-reduced-motion: reduce) { #refresh[data-state="busy"] svg { animation: none; } }
 #filters { display: flex; flex-shrink: 0; flex-direction: column; gap: 8px; margin: 4px 0 0; padding-bottom: 8px; border-bottom: 0; font-size: 12px; }
 #settings-options:not([hidden]) { padding-bottom: 8px; border-bottom: 1px solid var(--orca-border, GrayText); }
-#settings-options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; max-height: 40dvh; overflow-y: auto; }
-#filters label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.filter-options { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 6px 12px; }
-.settings-group { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px 12px; min-inline-size: 0; margin: 3px 0 0; padding: 5px 0 0; border: 0; border-top: 1px solid var(--orca-border, GrayText); }
-.settings-group legend { padding: 0 6px 0 0; color: var(--orca-muted-foreground, GrayText); }
+#settings-options {
+  --check-fill: var(--orca-primary, light-dark(#476812, #c1df82));
+  --check-ink: var(--orca-primary-foreground, light-dark(white, #1a2806));
+  display: grid;
+  gap: 10px;
+  max-height: 48dvh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  container-type: inline-size;
+  font-size: 13px;
+}
+.settings-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 8px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 4px 0 0;
+  border: 0;
+  border-top: 1px solid var(--orca-border, color-mix(in srgb, currentColor 16%, transparent));
+}
+.settings-group legend {
+  padding-inline: 3px 9px;
+  font-weight: 600;
+  color: color-mix(in srgb, currentColor 82%, transparent);
+}
+.settings-group label {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  padding-inline: 4px;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+}
+.settings-group label:has(select) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding-bottom: 4px;
+}
+.settings-group label:has(#hide-sleeping-workers, #paired, #offline-notices) { grid-column: 1 / -1; }
+@container (width < 296px) {
+  .settings-group { grid-template-columns: minmax(0, 1fr); }
+  .settings-group label:has(select) { flex-direction: row; align-items: center; justify-content: space-between; }
+  .settings-group select { width: 60%; min-width: 0; }
+}
+@container (width >= 408px) {
+  .settings-group label:has(#paired, #offline-notices) { grid-column: auto; }
+}
+.settings-group label:has(input:enabled) { cursor: pointer; user-select: none; }
+.settings-group label:has(input:disabled) { opacity: .5; cursor: not-allowed; }
+.settings-group label:has(input:enabled):hover,
+.settings-group label:has(input:focus-visible) {
+  background: var(--orca-accent, color-mix(in srgb, currentColor 8%, transparent));
+  color: var(--orca-accent-foreground, CanvasText);
+}
+.settings-group input[type="checkbox"] {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  cursor: inherit;
+}
+.settings-group input:focus-visible {
+  outline: 2px solid var(--orca-ring, Highlight);
+  outline-offset: 2px;
+}
+@media (forced-colors: none) {
+  .settings-group input[type="checkbox"] {
+    appearance: none;
+    display: grid;
+    place-items: center;
+    border: 1px solid color-mix(in srgb, currentColor 55%, transparent);
+    border-radius: 4px;
+    color: inherit;
+  }
+  .settings-group input:checked {
+    background: var(--check-fill);
+    border-color: transparent;
+    color: var(--check-ink);
+  }
+  .settings-group input::before {
+    content: "";
+    width: 4px;
+    height: 8px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg) scale(.5);
+    opacity: 0;
+  }
+  .settings-group input:checked::before { opacity: 1; transform: translateY(-1px) rotate(45deg); }
+}
+@media (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+  .settings-group input::before { transition: opacity 140ms ease-out, transform 140ms ease-out; }
+}
 #filters select, #filters input { max-width: 100%; }
 #filters input[type="search"] { box-sizing: border-box; width: 100%; min-width: 0; }
 #filters input[type="search"], #filters select { min-height: 24px; padding: 2px 6px; border: 1px solid var(--orca-input, GrayText); border-radius: 4px; color: inherit; background: var(--orca-background, Canvas); font: inherit; }

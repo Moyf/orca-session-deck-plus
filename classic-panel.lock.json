@@ -1,9 +1,9 @@
 {
   "upstream": "a03f66cecb53a4c53b9e23f3045ae0ab665afdd7",
-  "privateOverlaySha256": "af90de2f42f36af758f65a533c259632250ccae3dc106f180d73cd692395f721",
+  "privateOverlaySha256": "6dda436ed39ce47c1787d21a06e1ee9733bcbccd1884556c9033616efc878d7a",
   "files": {
     "bot-layout.ts": "2a1fc3e48510195256582a113cb20fc0c17ec3e89240775254b53f899c718382",
-    "dots.css": "4c92c196dd5d230ab5c9dae6d253a01f710400a7f63945a1df39e9ee001e8016",
+    "dots.css": "8f2e0670c1ef6ac19bd3cba8d5658672ee3284e4f2089ccaf70d12604907c9ae",
     "dots.html": "10044ae0642159aa8399f633cb7903010dff1590b5dc4ddf2d17c9e4daac8fa0",
     "dots.ts": "fb507b5bd81ae13e7a938a2d597e23d10be2b1b0dcd4bf57a0041c5393a1b6e3",
     "inventory-view.ts": "836930b3220756d778ebcca2cbc18ce2aa8ee4e0c3f99af7fdc003297715026d",
