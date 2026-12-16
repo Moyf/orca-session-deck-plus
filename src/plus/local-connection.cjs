@@ -92,7 +92,7 @@ function exchange(owner, method, params, timeout, signal) {
           if (frame?._keepalive === true) continue;
           if (frame?.id !== id || frame._meta?.runtimeId !== owner.runtimeId) return finish(false, null, 'response_identity');
           if (frame.ok !== true) {
-            const category = ['invalid_argument', 'permission_denied', 'timeout', 'not_found'].includes(frame.error?.code)
+            const category = ['invalid_argument', 'permission_denied', 'timeout', 'not_found', 'method_not_found'].includes(frame.error?.code)
               ? frame.error.code : 'rpc_error';
             return finish(false, null, category);
           }

@@ -41,7 +41,7 @@ async function navigate(mode) {
       case 'window.list': {
         // The window can lag behind the plugin context in either direction.
         if (mode === 'transient' && clock < 500) return { windows: [] };
-        if (mode === 'folder') throw Object.assign(Error('Legacy host has no window.list'), { stage: 'not_found' });
+        if (mode === 'folder') throw Object.assign(Error('Legacy host has no window.list'), { stage: 'method_not_found' });
         const activeWorkspace = requested && clock >= 7500
           ? { hostId: 'local', workspaceKey: id }
           : mode === 'local-folder-to-git' ? { hostId: 'local', workspaceKey: remote }

@@ -51,7 +51,7 @@ async function prepareWindow({ read, row, before, cancelled, pause }) {
   let list;
   try { list = await read('window.list', {}, 1400); }
   catch (error) {
-    if (error?.stage === 'not_found') return { single: true };
+    if (error?.stage === 'method_not_found') return { single: true };
     return null;
   }
   for (let i = 0; i < 8 && list?.windows?.length === 0; i++) {
