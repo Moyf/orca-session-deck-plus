@@ -26,6 +26,7 @@ async function clickUnknownChat(page) {
       case 'bots.list': return { bots: [] };
       case 'agentActivity.orchestration': case 'agentActivity.marks': return {};
       case 'session.tabs.list': return snapshots[1];
+      case 'window.list': return { windows: [{ kind: 'main', windowKey: 'main', live: true, focused: true, claims: [] }], ownerByWorkspace: {} };
       case 'worktree.activate':
         calls.push(params.worktree);
         focus = params.worktree;
@@ -52,7 +53,7 @@ async function clickUnknownChat(page) {
   }, inventory);
   const button = page.locator(await page.evaluate(id => `.light-button[data-id="${CSS.escape(id)}"]`, target.id));
   await button.hover();
-  assert.match(await page.locator('#tooltip').innerText(), /Unknown \/ Unread state unknown\nNo confirmed activity/);
+  assert.match(await page.locator('#tooltip').innerText(), /❔ Unknown\nNo confirmed activity/);
   await button.press('Enter');
   await page.waitForFunction(() => document.querySelector('#feedback').textContent.includes('confirmed the exact chat'));
   assert.deepEqual(calls, ['identity:b', ['identity:b', 'chat']]);
@@ -220,7 +221,7 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     assert.deepEqual(await counts(), { paths: 2, active: 0, nodes: 0 });
     assert.equal(await page.locator('#links path').first().evaluate(path => /^M [\d.]+ [\d.]+ C /.test(path.getAttribute('d'))), true);
     await page.locator('[data-id="unread"]').hover();
-    assert.equal(await page.locator('#tooltip').textContent(), '[feature/deck] unread\nDone / Unread\nClick to activate this tab');
+    assert.equal(await page.locator('#tooltip').textContent(), '[feature/deck] unread\n✅ Done · 📩 Unread\nClick to activate this tab');
     assert.deepEqual(await counts(), { paths: 2, active: 1, nodes: 2 });
     await page.evaluate(() => {
       window.fixture.relations.push({ from: 'parent', to: 'unknown', kind: 'parent' });
@@ -239,11 +240,11 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     await page.locator('#search').focus();
     await page.keyboard.press('Tab'); // Real keyboard focus enters parent Bot.
     assert.equal(await page.locator('[data-id="parent"]').evaluate(node => node.matches(':focus-visible')), true);
-    assert.equal(await page.locator('#tooltip').textContent(), '[Fixture Bot] 主聊天\nDone / Read\nClick to activate this tab');
+    assert.equal(await page.locator('#tooltip').textContent(), '[Fixture Bot] 主聊天\n✅ Done\nClick to activate this tab');
     assert.deepEqual(await counts(), { paths: 3, active: 2, nodes: 3 });
     assert.equal(await page.locator('.sibling-node, #links .sibling-link').count(), 0);
     await page.keyboard.press('Tab'); // Owner fallback is visually/semantically distinct.
-    assert.equal(await page.locator('#tooltip').textContent(), '[Fixture Bot] Home\nDone / Unread state unknown\nClick to activate this tab');
+    assert.equal(await page.locator('#tooltip').textContent(), '[Fixture Bot] Home\n✅ Done\nClick to activate this tab');
     await page.locator('#show-connections').uncheck();
     assert.deepEqual(await counts(), { paths: 0, active: 0, nodes: 0 });
     await page.reload(); await page.locator('[data-id="unread"]').waitFor();
