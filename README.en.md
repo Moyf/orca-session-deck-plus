@@ -17,7 +17,7 @@ See your chats, Bots, and terminals in Orca’s right sidebar. Check the status 
 Requires Orca desktop **1.4.297+** on Windows or macOS. With Orca open, run this in a terminal:
 
 ```sh
-orca plugin install Moyf/orca-session-deck-plus@v0.2.9
+orca plugin install Moyf/orca-session-deck-plus@v0.2.10
 ```
 
 Review the permissions in Orca, enable the plugin, and open **Session Deck Plus** in the right sidebar. Missing older sessions? Choose **All** under **Filters → Time range**. Prefer no hover tips? Turn off **Show tooltip** under **Display**.
@@ -26,6 +26,7 @@ Plus keeps the classic Session Deck layout and is available only by manual insta
 
 ## Version history
 
+- [v0.2.10](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.10): Follow Orca’s language by default or choose Simplified Chinese or English in settings.
 - [v0.2.9](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.9): Refine settings checkboxes and make layout, sorting and filters more compact.
 - [v0.2.8](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.8): Restore verified local Bot task links after they expire from the live view.
 - [v0.2.7](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.7): Focus local chat tabs across windows and turn off hover tips.
