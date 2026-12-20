@@ -194,6 +194,9 @@ export function panelLanguage(select: HTMLSelectElement, locale: () => string | 
   select.addEventListener("change", () => {
     try { localStorage.setItem(key, select.value); } catch { /* Session only. */ }
   });
+  // Reveal only after the first locale pass, before any asynchronous inventory reads.
   sync();
+  document.getElementById("notice")!.textContent = t("Loading sessions…");
+  document.body.hidden = false;
   return { sync, t };
 }

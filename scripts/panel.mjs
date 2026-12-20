@@ -21,6 +21,8 @@ function replaceOne(text, old, replacement) {
 }
 function render(name, source) {
   if (name === 'dots.html') {
+    source = replaceOne(source, '<body>', '<body hidden>');
+    source = replaceOne(source, 'role="status">Loading sessions…</p>', 'role="status"></p>');
     source = replaceOne(source, '<legend>Display</legend>',
       '<legend>Display</legend>\n          <label>Language <select id="language"><option value="auto">Follow Orca</option><option value="en">English</option><option value="zh">简体中文</option></select></label>');
     source = replaceOne(source, '      </div>\n      <input id="search"',

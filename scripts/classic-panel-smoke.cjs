@@ -90,6 +90,24 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
   let browser;
   try {
     browser = await chromium.launch({ headless: true, ...(process.env.DECK_TEST_CHROMIUM ? { executablePath: process.env.DECK_TEST_CHROMIUM } : {}) });
+    // Stall both module startup and the first inventory read to exercise first paint.
+    const startup = await browser.newPage();
+    let releaseModule;
+    const moduleReady = new Promise(resolve => { releaseModule = resolve; });
+    await startup.route('**/dots.ts', async route => { await moduleReady; await route.continue(); });
+    await startup.goto(`http://127.0.0.1:${server.address().port}`, { waitUntil: 'commit' });
+    await startup.locator('#notice').waitFor({ state: 'attached' });
+    assert.equal(await startup.locator('body').isVisible(), false);
+    assert.equal(await startup.locator('#notice').textContent(), '');
+    await startup.evaluate(() => {
+      window.orca.locale = 'zh-CN';
+      window.orca.plugin.request = () => new Promise(() => {});
+    });
+    releaseModule();
+    await startup.locator('#notice').waitFor();
+    assert.equal(await startup.locator('#notice').textContent(), '正在加载会话…');
+    assert.equal(await startup.locator('#refresh').getAttribute('aria-label'), '刷新会话');
+    await startup.close();
     const page = await browser.newPage({ viewport: { width: 515, height: 965 } });
     const errors = []; page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => {
@@ -460,6 +478,6 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     assert.deepEqual(await ids(), ['parent', 'sibling', 'unknown', 'unread']);
     await clickUnknownChat(page);
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({ ok: true, checks: ['late-avatar-layout', 'refresh-avatar-source', 'stable-lamp', 'default-on', 'saved-off', 'child-hover', 'keyboard-parent', 'owner-label', 'curves', 'read/unread/unknown', 'failed-open-preserves-unread', 'new-click-cancels-old', 'pending-duplicate-deduped', 'stale-open-reply-ignored', 'read-to-new-unread', 'narrow-layout', 'private-display-filters', 'time-range-inactive-bots', 'needs-you-and-working', 'exact-route-hints'], errors: 0 }));
+    console.log(JSON.stringify({ ok: true, checks: ['localized-first-paint', 'late-avatar-layout', 'refresh-avatar-source', 'stable-lamp', 'default-on', 'saved-off', 'child-hover', 'keyboard-parent', 'owner-label', 'curves', 'read/unread/unknown', 'failed-open-preserves-unread', 'new-click-cancels-old', 'pending-duplicate-deduped', 'stale-open-reply-ignored', 'read-to-new-unread', 'narrow-layout', 'private-display-filters', 'time-range-inactive-bots', 'needs-you-and-working', 'exact-route-hints'], errors: 0 }));
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

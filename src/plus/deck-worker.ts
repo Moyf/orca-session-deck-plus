@@ -64,7 +64,7 @@ export function createDeckWorker(createAdapter: (orca: OrcaWorkerApi) => PlusDec
               : c.working
                 ? "accent"
                 : "neutral",
-          tooltip: snapshot.error ?? "Session Deck Plus — counts of Orca conversations; failed sessions are not plugin errors. / 工作中、等待中和失败的会话数，失败不代表插件出错。",
+          tooltip: snapshot.error ? hostRefreshError(snapshot.error) : "Session Deck Plus — counts of Orca conversations; failed sessions are not plugin errors. / 工作中、等待中和失败的会话数，失败不代表插件出错。",
           visible,
         });
       } catch {
@@ -217,7 +217,7 @@ export function createDeckWorker(createAdapter: (orca: OrcaWorkerApi) => PlusDec
       }
     });
     orca.commands.register("refresh", () =>
-      serial(refresh).then((value) => value.error || "Session Deck refreshed. / 会话已刷新。"),
+      serial(refresh).then((value) => value.error ? hostRefreshError(value.error) : "Session Deck refreshed. / 会话已刷新。"),
     );
     subscriptions.push(
       orca.events.on("agent.status.changed", (event) =>
@@ -299,4 +299,11 @@ export function createDeckWorker(createAdapter: (orca: OrcaWorkerApi) => PlusDec
     stop = null;
   }
   return { activate, deactivate };
+}
+
+function hostRefreshError(error: string): string {
+  const detail = error.includes("needs Orca permission")
+    ? "请在 Orca 中允许 Session Deck Plus 读取工作区和智能体会话。"
+    : "无法获取完整的本机 Orca 会话数据，请重新打开面板或刷新重试。";
+  return error + " / " + detail;
 }

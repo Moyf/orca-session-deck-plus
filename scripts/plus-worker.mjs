@@ -107,6 +107,17 @@ change('    orca.panels.handle("deck.get", ({ refresh: force }) =>',
     orca.panels.handle("deck.get", ({ refresh: force }) =>`);
 change('      disposed = true;', '      disposed = true;\n      adapter.setPaired?.(false, scheduleRefresh);');
 // Worker API v1 has no frame locale. Keep host-owned surfaces bilingual.
+// Preserve the panel's single-language snapshot and its sanitized error code.
+source += `
+function hostRefreshError(error: string): string {
+  const detail = error.includes("needs Orca permission")
+    ? "请在 Orca 中允许 Session Deck Plus 读取工作区和智能体会话。"
+    : "无法获取完整的本机 Orca 会话数据，请重新打开面板或刷新重试。";
+  return error + " / " + detail;
+}
+`;
+change('tooltip: snapshot.error ??', 'tooltip: snapshot.error ? hostRefreshError(snapshot.error) :');
+change('value.error || "Session Deck refreshed.', 'value.error ? hostRefreshError(value.error) : "Session Deck refreshed.');
 change('Sessions ${c.working} working', 'Sessions 会话 ${c.working} working/工作中');
 change('${c.waiting} waiting', '${c.waiting} waiting/等待中');
 change('${c.error === 1 ? "" : "s"}', '${c.error === 1 ? "" : "s"}/失败');

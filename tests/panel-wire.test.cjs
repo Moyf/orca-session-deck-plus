@@ -62,11 +62,11 @@ test('Plus uses only approved native inventory, distinguishes failed sessions fr
   const { createDeckWorker } = await import('../src/plus/deck-worker.ts');
   const { createPlusAdapter } = await import('../src/plus/adapter.ts');
   const grants = ['agent:read', 'workspace:read', 'workspace:write', 'settings:own'];
-  const handlers = new Map(), calls = [], statuses = [];
+  const handlers = new Map(), calls = [], statuses = [], commands = new Map();
   let available = true, readCount = 0, opened = 0, avatars = 0, show = true;
   const api = {
     grantedCapabilities:grants,
-    events:{on:()=>({dispose(){}})}, commands:{register(){}},
+    events:{on:()=>({dispose(){}})}, commands:{register:(name,fn)=>commands.set(name,fn)},
     panels:{handle:(n,h)=>handlers.set(n,h),post(){}},
     settings:{get:async name=>{assert.equal(name,'showStatusBar');return show;},onDidChange:()=>({dispose(){}})},
     host:{async call(name,args){
@@ -120,7 +120,10 @@ test('Plus uses only approved native inventory, distinguishes failed sessions fr
   assert.ok(offline.sessions.every(row=>row.status==='offline'));
   assert.equal(statuses.at(-1).text,'Session Deck Plus offline / 离线');
   assert.equal(statuses.at(-1).tone,'danger');
-  assert.equal(statuses.at(-1).tooltip,offline.error);
+  const failure = await commands.get('refresh')();
+  assert.equal(failure, offline.error + ' / 无法获取完整的本机 Orca 会话数据，请重新打开面板或刷新重试。');
+  assert.equal(statuses.at(-1).tooltip, failure);
+  assert.doesNotMatch(offline.error, /无法获取/);
   assert.equal(statuses.at(-1).visible,false);
   const click = await handlers.get('deck.open')({id:healthy.sessions[0].id},{signal:new AbortController().signal});
   assert.equal(click.ok,false);
@@ -131,7 +134,11 @@ test('Plus uses only approved native inventory, distinguishes failed sessions fr
 
   const beforeRevoked = readCount;
   grants.splice(grants.indexOf('agent:read'),1);
-  assert.match((await get()).error,/needs Orca permission/);
+  const denied = (await get()).error;
+  assert.match(denied,/needs Orca permission/);
+  const guidance = denied + ' / 请在 Orca 中允许 Session Deck Plus 读取工作区和智能体会话。';
+  assert.equal(await commands.get('refresh')(), guidance);
+  assert.equal(statuses.at(-1).tooltip, guidance);
   assert.equal(readCount,beforeRevoked);
   assert.ok(calls.every(name=>['statusBar.update','workspace.readContext'].includes(name)));
 });
