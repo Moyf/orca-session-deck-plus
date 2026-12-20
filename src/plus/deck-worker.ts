@@ -55,8 +55,8 @@ export function createDeckWorker(createAdapter: (orca: OrcaWorkerApi) => PlusDec
         await orca.host.call("statusBar.update", {
           id: "sessions",
           text: snapshot.error
-            ? "Session Deck Plus offline"
-            : `Sessions ${c.working} working${c.waiting ? ` · ${c.waiting} waiting` : ""}${c.error ? ` · ${c.error} fail${c.error === 1 ? "" : "s"}` : ""}`,
+            ? "Session Deck Plus offline / 离线"
+            : `Sessions 会话 ${c.working} working/工作中${c.waiting ? ` · ${c.waiting} waiting/等待中` : ""}${c.error ? ` · ${c.error} fail${c.error === 1 ? "" : "s"}/失败` : ""}`,
           tone: snapshot.error
             ? "danger"
             : c.waiting
@@ -64,7 +64,7 @@ export function createDeckWorker(createAdapter: (orca: OrcaWorkerApi) => PlusDec
               : c.working
                 ? "accent"
                 : "neutral",
-          tooltip: snapshot.error ?? "Session Deck Plus — counts of Orca conversations; failed sessions are not plugin errors.",
+          tooltip: snapshot.error ?? "Session Deck Plus — counts of Orca conversations; failed sessions are not plugin errors. / 工作中、等待中和失败的会话数，失败不代表插件出错。",
           visible,
         });
       } catch {
@@ -217,7 +217,7 @@ export function createDeckWorker(createAdapter: (orca: OrcaWorkerApi) => PlusDec
       }
     });
     orca.commands.register("refresh", () =>
-      serial(refresh).then((value) => value.error || "Session Deck refreshed."),
+      serial(refresh).then((value) => value.error || "Session Deck refreshed. / 会话已刷新。"),
     );
     subscriptions.push(
       orca.events.on("agent.status.changed", (event) =>

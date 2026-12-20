@@ -93,7 +93,7 @@ test('Plus uses only approved native inventory, distinguishes failed sessions fr
   const get = () => handlers.get('deck.get')({refresh:true});
   const healthy = await get();
   assert.equal(healthy.error,null);
-  assert.equal(statuses.at(-1).text,'Sessions 1 working · 1 fail');
+  assert.equal(statuses.at(-1).text,'Sessions 会话 1 working/工作中 · 1 fail/失败');
   assert.equal(statuses.at(-1).tone,'accent');
 
   const signal = new AbortController().signal;
@@ -118,7 +118,7 @@ test('Plus uses only approved native inventory, distinguishes failed sessions fr
   assert.match(offline.error,/Full local Orca session data unavailable \(local_unavailable\)/);
   assert.ok(!offline.error.includes('private error detail'));
   assert.ok(offline.sessions.every(row=>row.status==='offline'));
-  assert.equal(statuses.at(-1).text,'Session Deck Plus offline');
+  assert.equal(statuses.at(-1).text,'Session Deck Plus offline / 离线');
   assert.equal(statuses.at(-1).tone,'danger');
   assert.equal(statuses.at(-1).tooltip,offline.error);
   assert.equal(statuses.at(-1).visible,false);
@@ -150,8 +150,8 @@ test('worker status counts native attention once, preserves working, and keeps f
   t.after(worker.deactivate);
   const refresh = () => handlers.get('deck.get')({refresh:true});
   assert.equal((await refresh()).sessions[0].botNeedsYou,true);
-  assert.equal(status.at(-1).text,'Sessions 1 working · 2 waiting · 1 fail');
+  assert.equal(status.at(-1).text,'Sessions 会话 1 working/工作中 · 2 waiting/等待中 · 1 fail/失败');
   assert.equal(status.at(-1).tone,'warning');
   rows = [{id:'3',status:'error',botNeedsYou:null}];
-  await refresh(); assert.equal(status.at(-1).text,'Sessions 0 working · 1 fail'); assert.equal(status.at(-1).tone,'neutral');
+  await refresh(); assert.equal(status.at(-1).text,'Sessions 会话 0 working/工作中 · 1 fail/失败'); assert.equal(status.at(-1).tone,'neutral');
 });

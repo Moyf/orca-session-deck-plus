@@ -117,6 +117,21 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     await settings.click();
     assert.equal(await border(), '1px');
     assert.equal(await settings.getAttribute('aria-expanded'), 'true');
+    const language = page.locator('#language');
+    await page.evaluate(() => { window.orca.locale = 'zh-Hans'; });
+    await page.getByRole('button', { name: '设置' }).waitFor();
+    assert.equal(await page.locator('#search').getAttribute('placeholder'), '查找会话');
+    assert.equal(await page.locator('#inventory-count').textContent(), '5 / 5 个会话');
+    assert.match(await page.locator('[data-id="unread"]').getAttribute('aria-label'), /未读/);
+    await page.locator('[data-id="unread"]').hover();
+    assert.match(await page.locator('#tooltip').textContent(), /未读/);
+    await language.selectOption('en');
+    assert.equal(await settings.isVisible(), true);
+    await language.selectOption('zh');
+    assert.equal(await page.locator('html').getAttribute('lang'), 'zh-CN');
+    await page.evaluate(() => { window.orca.locale = 'de-DE'; });
+    await language.selectOption('auto');
+    assert.equal(await page.locator('html').getAttribute('lang'), 'en');
     await page.locator('#layout').focus();
     await page.keyboard.press('Escape');
     assert.equal(await settings.getAttribute('aria-expanded'), 'false');
@@ -157,7 +172,7 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     await page.locator('[aria-current="true"]').waitFor({ state: 'detached' });
     assert.equal(await page.locator('#inventory-count').textContent(), '5 / 5 sessions');
     assert.deepEqual(await page.locator('#filters input, #filters select').evaluateAll(nodes => nodes.map(node => node.id)),
-      ['layout', 'sort', 'show-names', 'show-connections', 'show-tooltip', 'state', 'completed',
+      ['language', 'layout', 'sort', 'show-names', 'show-connections', 'show-tooltip', 'state', 'completed',
         'hide-inactive-bots', 'hide-paused-bots', 'hide-sleeping-workers', 'paired', 'offline-notices', 'search']);
     const settingsBox = await page.locator('#settings-options').boundingBox();
     const searchBox = await page.locator('#search').boundingBox();
