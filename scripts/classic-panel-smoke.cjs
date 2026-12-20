@@ -90,6 +90,24 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
   let browser;
   try {
     browser = await chromium.launch({ headless: true, ...(process.env.DECK_TEST_CHROMIUM ? { executablePath: process.env.DECK_TEST_CHROMIUM } : {}) });
+    // Stall both module startup and the first inventory read to exercise first paint.
+    const startup = await browser.newPage();
+    let releaseModule;
+    const moduleReady = new Promise(resolve => { releaseModule = resolve; });
+    await startup.route('**/dots.ts', async route => { await moduleReady; await route.continue(); });
+    await startup.goto(`http://127.0.0.1:${server.address().port}`, { waitUntil: 'commit' });
+    await startup.locator('#notice').waitFor({ state: 'attached' });
+    assert.equal(await startup.locator('body').isVisible(), false);
+    assert.equal(await startup.locator('#notice').textContent(), '');
+    await startup.evaluate(() => {
+      window.orca.locale = 'zh-CN';
+      window.orca.plugin.request = () => new Promise(() => {});
+    });
+    releaseModule();
+    await startup.locator('#notice').waitFor();
+    assert.equal(await startup.locator('#notice').textContent(), '正在加载会话…');
+    assert.equal(await startup.locator('#refresh').getAttribute('aria-label'), '刷新会话');
+    await startup.close();
     const page = await browser.newPage({ viewport: { width: 515, height: 965 } });
     const errors = []; page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => {
@@ -117,6 +135,21 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     await settings.click();
     assert.equal(await border(), '1px');
     assert.equal(await settings.getAttribute('aria-expanded'), 'true');
+    const language = page.locator('#language');
+    await page.evaluate(() => { window.orca.locale = 'zh-Hans'; });
+    await page.getByRole('button', { name: '设置' }).waitFor();
+    assert.equal(await page.locator('#search').getAttribute('placeholder'), '查找会话');
+    assert.equal(await page.locator('#inventory-count').textContent(), '5 / 5 个会话');
+    assert.match(await page.locator('[data-id="unread"]').getAttribute('aria-label'), /未读/);
+    await page.locator('[data-id="unread"]').hover();
+    assert.match(await page.locator('#tooltip').textContent(), /未读/);
+    await language.selectOption('en');
+    assert.equal(await settings.isVisible(), true);
+    await language.selectOption('zh');
+    assert.equal(await page.locator('html').getAttribute('lang'), 'zh-CN');
+    await page.evaluate(() => { window.orca.locale = 'de-DE'; });
+    await language.selectOption('auto');
+    assert.equal(await page.locator('html').getAttribute('lang'), 'en');
     await page.locator('#layout').focus();
     await page.keyboard.press('Escape');
     assert.equal(await settings.getAttribute('aria-expanded'), 'false');
@@ -157,7 +190,7 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     await page.locator('[aria-current="true"]').waitFor({ state: 'detached' });
     assert.equal(await page.locator('#inventory-count').textContent(), '5 / 5 sessions');
     assert.deepEqual(await page.locator('#filters input, #filters select').evaluateAll(nodes => nodes.map(node => node.id)),
-      ['layout', 'sort', 'show-names', 'show-connections', 'show-tooltip', 'state', 'completed',
+      ['language', 'layout', 'sort', 'show-names', 'show-connections', 'show-tooltip', 'state', 'completed',
         'hide-inactive-bots', 'hide-paused-bots', 'hide-sleeping-workers', 'paired', 'offline-notices', 'search']);
     const settingsBox = await page.locator('#settings-options').boundingBox();
     const searchBox = await page.locator('#search').boundingBox();
@@ -445,6 +478,6 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     assert.deepEqual(await ids(), ['parent', 'sibling', 'unknown', 'unread']);
     await clickUnknownChat(page);
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({ ok: true, checks: ['late-avatar-layout', 'refresh-avatar-source', 'stable-lamp', 'default-on', 'saved-off', 'child-hover', 'keyboard-parent', 'owner-label', 'curves', 'read/unread/unknown', 'failed-open-preserves-unread', 'new-click-cancels-old', 'pending-duplicate-deduped', 'stale-open-reply-ignored', 'read-to-new-unread', 'narrow-layout', 'private-display-filters', 'time-range-inactive-bots', 'needs-you-and-working', 'exact-route-hints'], errors: 0 }));
+    console.log(JSON.stringify({ ok: true, checks: ['localized-first-paint', 'late-avatar-layout', 'refresh-avatar-source', 'stable-lamp', 'default-on', 'saved-off', 'child-hover', 'keyboard-parent', 'owner-label', 'curves', 'read/unread/unknown', 'failed-open-preserves-unread', 'new-click-cancels-old', 'pending-duplicate-deduped', 'stale-open-reply-ignored', 'read-to-new-unread', 'narrow-layout', 'private-display-filters', 'time-range-inactive-bots', 'needs-you-and-working', 'exact-route-hints'], errors: 0 }));
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

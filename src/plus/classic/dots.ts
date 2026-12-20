@@ -1,3 +1,4 @@
+import { panelLanguage } from "./language";
 import { tooltipState } from "./tooltip-state";
 import { automaticAvatar, reconcileAvatars } from "./automatic-avatar";
 import { visibleSessions } from "./model";
@@ -13,6 +14,8 @@ function element<K extends keyof HTMLElementTagNameMap>(id: string, name: K) {
   return value as HTMLElementTagNameMap[K];
 }
 
+const languageSelect = element("language", "select");
+const { t, sync } = panelLanguage(languageSelect, () => (orca as { locale?: string }).locale);
 const deck = element("deck", "div");
 const botDeck = element("bot-deck", "div");
 const botsSection = document.getElementById("bots")!;
@@ -104,7 +107,7 @@ function drawLinks() {
 let snapshot: Snapshot | null = null;
 let activeTooltip: Light | null = null;
 let pendingOpen: { id: string; controller: AbortController } | null = null;
-let noticeError = "";
+let noticeError: (() => string) | undefined;
 let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -126,7 +129,7 @@ function showTooltip(light: Light) {
           : row.navigation === "workspace" || snapshot?.hostApiOnly ? "Click to open the workspace; select the chat in Orca"
             : row.tabId ? (row.status === "unknown" ? "No confirmed activity · Click to activate this tab" : "Click to activate this tab")
               : "No unique tab or verified saved chat · Click to recheck";
-  tooltip.textContent = `[${context}] ${row.title}\n${tooltipState(row)}\n${action}`;
+  tooltip.textContent = `[${context}] ${row.title}\n${tooltipState(row, t)}\n${t(action)}`;
   tooltip.hidden = false;
   const box = button.getBoundingClientRect();
   const left = Math.max(4, Math.min(box.left, innerWidth - tooltip.offsetWidth - 4));
@@ -185,12 +188,12 @@ async function open(light: Light) {
   light.button.setAttribute("aria-busy", "true");
   clearTimeout(feedbackTimer);
   feedback.dataset.failed = "false";
-  feedback.textContent = "Opening session…";
+  feedback.textContent = t("Opening session…");
   feedback.hidden = false;
   try {
     const result = await orca.plugin.request("deck.open", { id: row.id, reviewTurn: row.stateChangedAt }, { signal: request.controller.signal, timeoutMs: 30000 });
     if (pendingOpen !== request || panelClosed) return;
-    feedback.textContent = result.message;
+    feedback.textContent = t(result.message);
     feedback.dataset.failed = String(!result.ok);
   } catch (error) {
     if (pendingOpen !== request || panelClosed) return;
@@ -234,13 +237,13 @@ function render() {
     snapshot = { ...snapshot, sessions: snapshot.sessions.filter(row => !row.hostId?.startsWith("runtime:")), offlineDevices: [] };
   }
   const offline = offlineNotices.checked && !snapshot?.error ? snapshot?.offlineDevices : null;
-  offlineAlert.textContent = offline?.length ? offline.join(", ") + ": offline or unavailable. Retrying automatically." : "";
+  offlineAlert.textContent = offline?.length ? offline.join(", ") + t(": offline or unavailable. Retrying automatically.") : "";
   offlineAlert.hidden = !offlineAlert.textContent;
   board.dataset.layout = layout.value;
   deck.classList.toggle("hide-names", !showNames.checked);
   botDeck.classList.toggle("hide-names", !showNames.checked);
   if (!snapshot) {
-    notice.textContent = noticeError || "Loading sessions…";
+    notice.textContent = t(noticeError?.() || "Loading sessions…");
     return;
   }
   const filtering = hideInactiveBots.checked && !["all", "hide"].includes(completed.value);
@@ -322,7 +325,7 @@ function render() {
     light.button.dataset.state = row.botNeedsYou ? "waiting" : row.status;
     light.button.dataset.unread = row.unread === true ? "true" : row.unread === false ? "false" : "unknown";
     light.button.dataset.id = row.id;
-    light.button.setAttribute("aria-label", `${row.remoteLabel ? row.remoteLabel + " · " : ""}${lightTitle(row)} — ${row.botNeedsYou ? (row.status === "working" ? "Needs you · Working" : "Needs you") : statusLabel[row.status]}${row.unread === true ? " · Unread" : row.unread === false ? " · Read" : " · Unread unknown"}`);
+    light.button.setAttribute("aria-label", `${row.remoteLabel ? row.remoteLabel + " · " : ""}${lightTitle(row)} — ${row.botNeedsYou ? t("Needs you") + (row.status === "working" ? " · " + t("Working") : "") : t(statusLabel[row.status])} · ${t(row.unread === true ? "Unread" : row.unread === false ? "Read" : "Unread unknown")}`);
     if (row.status === "offline") light.button.setAttribute("aria-disabled", "true");
     else light.button.removeAttribute("aria-disabled");
   }
@@ -336,22 +339,22 @@ function render() {
     .filter(link => ids.has(link.from) && ids.has(link.to));
   drawLinks();
   if (activeTooltip) showTooltip(activeTooltip);
-  const error = noticeError || snapshot.error;
-  notice.textContent = error || (rows.length === 0 ? "No sessions match these filters." : "");
+  const error = noticeError?.() || snapshot.error;
+  notice.textContent = t(error || (rows.length === 0 ? "No sessions match these filters." : ""));
   notice.dataset.error = String(!!error);
   notice.hidden = !notice.textContent;
   const info = inventoryView(snapshot, rows.length, totalVisible, links.length);
   inventory.hidden = false;
-  inventoryCount.textContent = `${rows.length} / ${info.total} sessions`;
-  inventoryFiltered.textContent = [info.filtered ? `${info.filtered} filtered` : "", info.limited ? `${info.limited} over display limit` : ""].filter(Boolean).join(" · ");
+  inventoryCount.textContent = t(`${rows.length} / ${info.total} sessions`);
+  inventoryFiltered.textContent = [info.filtered ? t(`${info.filtered} filtered`) : "", info.limited ? t(`${info.limited} over display limit`) : ""].filter(Boolean).join(" · ");
   inventoryFiltered.hidden = !inventoryFiltered.textContent;
   inventoryFacts.replaceChildren(...info.facts.flatMap(([label, value]) => {
-    const term = document.createElement("dt"); term.textContent = label;
-    const description = document.createElement("dd"); description.textContent = value;
+    const term = document.createElement("dt"); term.textContent = t(label);
+    const description = document.createElement("dd"); description.textContent = t(value);
     return [term, description];
   }));
   inventoryNotes.replaceChildren(...info.notes.map(note => {
-    const item = document.createElement("li"); item.textContent = note; return item;
+    const item = document.createElement("li"); item.textContent = t(note); return item;
   }));
   inventoryNotes.hidden = !info.notes.length;
 }
@@ -360,14 +363,15 @@ let revision = 0;
 function apply(value: Snapshot) {
   revision++;
   snapshot = value;
-  noticeError = "";
+  noticeError = undefined;
   render();
   void readCurrentSession();
 }
 function requestFailure(error: unknown, fallback: string): string {
   const code = (error as { code?: unknown } | null)?.code;
-  if (code === "timeout") return fallback + " Orca timed out; refresh to check the current state.";
-  if (code === "unavailable" || code === "unknown_method") return fallback + " The Orca worker is unavailable (" + code + ").";
+  fallback = t(fallback);
+  if (code === "timeout") return fallback + t(" Orca timed out; refresh to check the current state.");
+  if (code === "unavailable" || code === "unknown_method") return fallback + t(" The Orca worker is unavailable") + " (" + code + ").";
   return fallback + (typeof code === "string" && /^[a-z_]{1,32}$/.test(code) ? " (" + code + ")" : "");
 }
 async function readDeck(force: boolean) {
@@ -376,7 +380,7 @@ async function readDeck(force: boolean) {
   if (force) {
     clearTimeout(refreshTimer);
     refresh.dataset.state = "busy";
-    refreshStatus.textContent = "Refreshing…";
+    refreshStatus.textContent = t("Refreshing…");
   }
   let refreshed = false;
   try {
@@ -385,14 +389,14 @@ async function readDeck(force: boolean) {
     refreshed = !value.error;
   } catch (error) {
     if (revision === requestedAt) {
-      noticeError = requestFailure(error, "Could not load the session list.");
+      noticeError = () => requestFailure(error, "Could not load the session list.");
       render();
     }
   } finally {
     refresh.disabled = false;
     if (force) {
       refresh.dataset.state = refreshed ? "done" : "failed";
-      refreshStatus.textContent = refreshed ? "Refreshed" : "Refresh failed";
+      refreshStatus.textContent = t(refreshed ? "Refreshed" : "Refresh failed");
       if (refreshed) refreshTimer = setTimeout(() => { refreshStatus.textContent = ""; }, 4000);
     }
   }
@@ -448,7 +452,15 @@ window.addEventListener("keydown", event => {
 const subscription = orca.plugin.on("deck.changed", apply);
 // Workspace events do not cover switches between tabs in the same workspace.
 // Read only selection metadata while this panel is visible, not the full inventory.
-const currentTimer = setInterval(() => { void readCurrentSession(); }, 1500);
+function updateLanguage() {
+  if (!sync()) return;
+  feedback.hidden = true;
+  refreshStatus.textContent = refresh.dataset.state === "busy" ? t("Refreshing…") : "";
+  hideTooltip();
+  render();
+}
+languageSelect.addEventListener("change", updateLanguage);
+const currentTimer = setInterval(() => { updateLanguage(); void readCurrentSession(); }, 1500);
 function updateWindow() {
   if (!document.hidden && !panelClosed && !["all", "hide"].includes(completed.value)) render();
 }

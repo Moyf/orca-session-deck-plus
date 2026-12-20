@@ -21,6 +21,10 @@ function replaceOne(text, old, replacement) {
 }
 function render(name, source) {
   if (name === 'dots.html') {
+    source = replaceOne(source, '<body>', '<body hidden>');
+    source = replaceOne(source, 'role="status">Loading sessions…</p>', 'role="status"></p>');
+    source = replaceOne(source, '<legend>Display</legend>',
+      '<legend>Display</legend>\n          <label>Language <select id="language"><option value="auto">Follow Orca</option><option value="en">English</option><option value="zh">简体中文</option></select></label>');
     source = replaceOne(source, '      </div>\n      <input id="search"',
       "        <fieldset class=\"settings-group\">\n          <legend>Paired computers</legend>\n          <label title=\"Show Bot chats from paired computers\"><input id=\"paired\" type=\"checkbox\" checked> Paired Bot chats</label>\n          <label title=\"Show alerts for offline paired computers\"><input id=\"offline-notices\" type=\"checkbox\"> Offline alerts</label>\n        </fieldset>\n      </div>\n      <input id=\"search\"");
     source = replaceOne(source, '      <main id="board">', '      <p id="offline-alert" role="status" hidden></p>\n      <main id="board">');
@@ -155,6 +159,50 @@ const offlineAlert = element("offline-alert", "p");`);
     '    showNames: showNames.checked, showConnections: showConnections.checked, showTooltip: showTooltipSetting.checked,');
   source = replaceOne(source, '    hideSleepingWorkers: hideSleepingWorkers.checked })); } catch { /* No new storage capability. */ }\n  render();',
     '    hideSleepingWorkers: hideSleepingWorkers.checked })); } catch { /* No new storage capability. */ }\n  if (!showTooltipSetting.checked) tooltip.hidden = true;\n  render();');
+  source = 'import { panelLanguage } from "./language";\n' + source;
+  source = replaceOne(source, "const deck = element",
+    "const languageSelect = element(\"language\", \"select\");\nconst { t, sync } = panelLanguage(languageSelect, () => (orca as { locale?: string }).locale);\nconst deck = element");
+  source = replaceOne(source, "${tooltipState(row)}\\n${action}",
+    "${tooltipState(row, t)}\\n${t(action)}");
+  source = replaceOne(source, "feedback.textContent = \"Opening session…\";",
+    "feedback.textContent = t(\"Opening session…\");");
+  source = replaceOne(source, "feedback.textContent = result.message;",
+    "feedback.textContent = t(result.message);");
+  source = replaceOne(source, "offline.join(\", \") + \": offline or unavailable. Retrying automatically.\"",
+    "offline.join(\", \") + t(\": offline or unavailable. Retrying automatically.\")");
+  source = replaceOne(source, "noticeError || \"Loading sessions…\"",
+    "t(noticeError || \"Loading sessions…\")");
+  source = replaceOne(source, "${row.botNeedsYou ? (row.status === \"working\" ? \"Needs you · Working\" : \"Needs you\") : statusLabel[row.status]}${row.unread === true ? \" · Unread\" : row.unread === false ? \" · Read\" : \" · Unread unknown\"}",
+    "${row.botNeedsYou ? t(\"Needs you\") + (row.status === \"working\" ? \" · \" + t(\"Working\") : \"\") : t(statusLabel[row.status])} · ${t(row.unread === true ? \"Unread\" : row.unread === false ? \"Read\" : \"Unread unknown\")}");
+  source = replaceOne(source, "error || (rows.length === 0 ? \"No sessions match these filters.\" : \"\")",
+    "t(error || (rows.length === 0 ? \"No sessions match these filters.\" : \"\"))");
+  source = replaceOne(source, "`${rows.length} / ${info.total} sessions`",
+    "t(`${rows.length} / ${info.total} sessions`)");
+  source = replaceOne(source, "`${info.filtered} filtered`",
+    "t(`${info.filtered} filtered`)");
+  source = replaceOne(source, "`${info.limited} over display limit`",
+    "t(`${info.limited} over display limit`)");
+  source = replaceOne(source, "\"Refreshing…\"",
+    "t(\"Refreshing…\")");
+  source = replaceOne(source, "refreshed ? \"Refreshed\" : \"Refresh failed\"",
+    "t(refreshed ? \"Refreshed\" : \"Refresh failed\")");
+  source = replaceOne(source, "textContent = label;",
+    "textContent = t(label);");
+  source = replaceOne(source, "textContent = value;",
+    "textContent = t(value);");
+  source = replaceOne(source, "textContent = note;",
+    "textContent = t(note);");
+  source = replaceOne(source, "  if (code === \"timeout\") return fallback + \" Orca timed out; refresh to check the current state.\";",
+    "  fallback = t(fallback);\n  if (code === \"timeout\") return fallback + t(\" Orca timed out; refresh to check the current state.\");");
+  source = replaceOne(source, "\" The Orca worker is unavailable (\" + code + \").\"",
+    "t(\" The Orca worker is unavailable\") + \" (\" + code + \").\"");
+  source = replaceOne(source, "const currentTimer = setInterval(() => { void readCurrentSession(); }, 1500);",
+    "function updateLanguage() {\n  if (!sync()) return;\n  feedback.hidden = true;\n  refreshStatus.textContent = refresh.dataset.state === \"busy\" ? t(\"Refreshing…\") : \"\";\n  hideTooltip();\n  render();\n}\nlanguageSelect.addEventListener(\"change\", updateLanguage);\nconst currentTimer = setInterval(() => { updateLanguage(); void readCurrentSession(); }, 1500);");
+  // Keep the original failure so a language switch can re-render it.
+  source = replaceOne(source, 'let noticeError = "";', 'let noticeError: (() => string) | undefined;');
+  source = replaceOne(source, 'noticeError = "";', 'noticeError = undefined;');
+  source = replaceOne(source, 'noticeError = requestFailure', 'noticeError = () => requestFailure');
+  source = source.replaceAll('noticeError ||', 'noticeError?.() ||');
   return source;
 }
 if (mode === '--check') {

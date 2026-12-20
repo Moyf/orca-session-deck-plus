@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="./dots.css">
     <script type="module" src="./dots.ts"></script>
   </head>
-  <body>
+  <body hidden>
     <header>
       <h1>Session Deck Plus</h1>
       <span id="refresh-status" role="status"></span>
@@ -25,6 +25,7 @@
       <div id="settings-options" role="group" aria-label="Session Deck Plus settings" hidden>
         <fieldset class="settings-group">
           <legend>Display</legend>
+          <label>Language <select id="language"><option value="auto">Follow Orca</option><option value="en">English</option><option value="zh">简体中文</option></select></label>
           <label>Layout <select id="layout">
             <option value="flow">Flow</option><option value="grid">Equal columns</option>
           </select></label>
@@ -70,7 +71,7 @@
         </section>
         <div id="deck" aria-label="Session lights" role="group"></div>
       </main>
-      <p id="notice" role="status">Loading sessions…</p>
+      <p id="notice" role="status"></p>
       <p id="feedback" role="status" hidden></p>
     </div>
     <div id="tooltip" role="tooltip" hidden></div>
