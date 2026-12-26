@@ -147,6 +147,30 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     assert.equal(await settings.isVisible(), true);
     await language.selectOption('zh');
     assert.equal(await page.locator('html').getAttribute('lang'), 'zh-CN');
+    const viewport = page.viewportSize();
+    for (const width of [260, 515]) {
+      await page.setViewportSize({ width, height: viewport.height });
+      for (const [locale, caption, heading] of [['en', 'Language', 'Display'], ['zh', '语言', '显示']]) {
+        await language.selectOption(locale);
+        const row = page.locator('#settings-options > label').filter({ has: language });
+        assert.equal(await row.evaluate(node => node.firstChild.textContent.trim()), caption);
+        const legend = page.locator('#settings-options > label + fieldset legend');
+        assert.equal(await legend.textContent(), heading);
+        const box = await row.boundingBox();
+        const select = await language.boundingBox();
+        const layout = await page.locator('#layout').boundingBox();
+        const sort = await page.locator('#sort').boundingBox();
+        assert.ok(box.y + box.height <= (await legend.boundingBox()).y);
+        assert.ok(select.x > box.x && select.height === box.height && box.x + box.width - select.x - select.width <= 5);
+        assert.ok(await row.evaluate(node => node.offsetWidth === node.parentElement.clientWidth &&
+          node.parentElement.scrollWidth === node.parentElement.clientWidth));
+        assert.ok(width === 260 ? sort.y > layout.y : sort.y === layout.y);
+        if (process.env.DECK_TEST_SHOTS) await page.locator('#settings-options').screenshot({
+          path: join(process.env.DECK_TEST_SHOTS, locale + '-' + width + '.png'),
+        });
+      }
+    }
+    await page.setViewportSize(viewport);
     await page.evaluate(() => { window.orca.locale = 'de-DE'; });
     await language.selectOption('auto');
     assert.equal(await page.locator('html').getAttribute('lang'), 'en');

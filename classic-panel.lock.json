@@ -3,8 +3,8 @@
   "privateOverlaySha256": "04aa4be20bd6853d17b3a5eeee8c1da1e66b77c72f75eb6ceae97537d124925f",
   "files": {
     "bot-layout.ts": "2a1fc3e48510195256582a113cb20fc0c17ec3e89240775254b53f899c718382",
-    "dots.css": "bd33b4f6ec4d9af19e5e954c736fa3055b08710b3624467f8e3c86995e168f92",
-    "dots.html": "0db3e50f2505f36a365970b25b0a4a6340696cec59893a9f4cd17f2b37f372ce",
+    "dots.css": "85566eeafa0852705fb18c4fed804dc6af95866a89ff5ff9f6887f0015841fdb",
+    "dots.html": "ba8e213100693cb6b6252ea3f49ac5992f797ad4c1ba614ef06fe8d772a0e21b",
     "dots.ts": "be965fe5dfe938103302f7e062e6ac91812e7ba42ad607e2376ff7a3dfb0642f",
     "inventory-view.ts": "836930b3220756d778ebcca2cbc18ce2aa8ee4e0c3f99af7fdc003297715026d",
     "light-visuals.ts": "fc171b48670ccb104f91ced3c2844af96e0586d675e0542c8ec09fe269f90b0b",
