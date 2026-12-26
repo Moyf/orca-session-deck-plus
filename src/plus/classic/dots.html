@@ -49,7 +49,6 @@
             <option value="180">3 hours</option><option value="360">6 hours</option><option value="today">Today</option>
             <option value="4320">3 days</option><option value="all">All</option>
           </select></label>
-          <label><input id="unread-only" type="checkbox"> Unread only</label>
           <label><input id="hide-inactive-bots" type="checkbox" title="Uses Time range; All or Hidden disables time-based hiding"> Hide inactive bots</label>
           <label><input id="hide-paused-bots" type="checkbox"> Hide paused bots</label>
           <label><input id="hide-sleeping-workers" type="checkbox"> Hide inactive workers</label>
@@ -60,7 +59,10 @@
           <label title="Show alerts for offline paired computers"><input id="offline-notices" type="checkbox"> Offline alerts</label>
         </fieldset>
       </div>
-      <input id="search" type="search" aria-label="Find sessions" placeholder="Find sessions">
+      <div class="search-row">
+        <input id="search" type="search" aria-label="Find sessions" placeholder="Find sessions">
+        <label><input id="unread-only" type="checkbox"> Unread only</label>
+      </div>
     </form>
     <div id="session-scroll">
       <p id="offline-alert" role="status" hidden></p>
