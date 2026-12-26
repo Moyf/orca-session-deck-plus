@@ -39,13 +39,19 @@ function desktopResources() {
         resources = exe.replace(suffix, '/Contents/Resources');
       }
     }
+    // Electron's fs overlays an ASAR archive as a directory. Keep the path
+    // checks and require a regular file in the physical filesystem as well.
+    const archive = path.join(resources, 'app.asar');
+    const archiveFs = !bun && process.versions.electron ? require('original-fs') : fs;
     const root = path.dirname(resources);
     const app = path.join(root, win ? 'Orca.exe' : 'MacOS/Orca');
     if (!same(path.basename(resources), win ? 'resources' : 'Resources') ||
         (!win && !root.endsWith('/Orca.app/Contents')) ||
         (bun && !same(process.cwd(), path.dirname(app))) ||
         (!bun && win && !same(exe, app)) ||
-        !file(app) || !file(path.join(resources, 'app.asar'))) return null;
+        !file(app) || !physical(archive) || !archiveFs.statSync(archive).isFile() ||
+        (archiveFs !== fs && (!archiveFs.lstatSync(archive).isFile() ||
+          !same(archiveFs.realpathSync.native(archive), archive)))) return null;
     const unpacked = path.join(resources, 'app.asar.unpacked');
     const entries = ['plugin-host-entry.js', 'out/main/plugin-host-entry.js'].map(f => path.join(unpacked, f));
     if (!entries.some(entry => (bun || same(entry, process.argv[1])) && fs.existsSync(entry) && file(entry))) return null;
