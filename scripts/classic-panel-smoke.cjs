@@ -108,7 +108,7 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     assert.equal(await startup.locator('#notice').textContent(), '正在加载会话…');
     assert.equal(await startup.locator('#refresh').getAttribute('aria-label'), '刷新会话');
     await startup.close();
-    const page = await browser.newPage({ viewport: { width: 515, height: 965 } });
+    const page = await browser.newPage({ viewport: { width: 515, height: 965 }, deviceScaleFactor: Number(process.env.DECK_TEST_SCALE || 1) });
     const errors = []; page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => {
       if (!localStorage.getItem('session-deck.controls.v1')) {
@@ -148,14 +148,27 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     await language.selectOption('zh');
     assert.equal(await page.locator('html').getAttribute('lang'), 'zh-CN');
     const viewport = page.viewportSize();
-    for (const width of [260, 515]) {
+    for (const width of [260, 315, 316, 355, 356, 375, 515]) {
       await page.setViewportSize({ width, height: viewport.height });
       for (const [locale, caption, heading] of [['en', 'Language', 'Display'], ['zh', '语言', '显示']]) {
         await language.selectOption(locale);
         const only = page.getByRole('checkbox', { name: locale === 'zh' ? '仅看未读' : 'Unread only', exact: true });
         assert.equal(await only.isChecked(), false);
         assert.equal(await page.getByRole('checkbox', { name: locale === 'zh' ? '隐藏不活跃的工作者' : 'Hide inactive workers', exact: true }).count(), 1);
-        await only.check();
+        assert.equal(await page.locator('#unread-only').count(), 1);
+        assert.equal(await page.locator('#settings-options #unread-only').count(), 0);
+        const search = page.locator('#search');
+        const field = await search.boundingBox();
+        const label = await only.locator('..').boundingBox();
+        assert.ok(field.width >= 120 && field.x + field.width < label.x && label.x + label.width <= width);
+        assert.ok(Math.abs(field.y + field.height / 2 - label.y - label.height / 2) < 1);
+        assert.ok(await page.locator('#filters').evaluate(node => node.scrollWidth <= node.clientWidth));
+        await search.fill('unread');
+        await search.press('Tab');
+        assert.ok(await only.evaluate(node => document.activeElement === node));
+        await only.press('Space');
+        assert.ok(await only.isChecked());
+        await search.fill('');
         const row = page.locator('#settings-options > label').filter({ has: language });
         assert.equal(await row.evaluate(node => node.firstChild.textContent.trim()), caption);
         const legend = page.locator('#settings-options > label + fieldset legend');
@@ -168,10 +181,20 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
         assert.ok(select.x > box.x && select.height === box.height && box.x + box.width - select.x - select.width <= 5);
         assert.ok(await row.evaluate(node => node.offsetWidth === node.parentElement.clientWidth &&
           node.parentElement.scrollWidth === node.parentElement.clientWidth));
-        assert.ok(width === 260 ? sort.y > layout.y : sort.y === layout.y);
-        if (process.env.DECK_TEST_SHOTS) await page.locator('#settings-options').screenshot({
+        assert.ok(width < 316 ? sort.y > layout.y : sort.y === layout.y);
+        if (process.env.DECK_TEST_SHOTS) await page.locator('#filters').screenshot({
           path: join(process.env.DECK_TEST_SHOTS, locale + '-' + width + '.png'),
         });
+        await only.uncheck();
+        await page.locator('#settings-toggle').click();
+        assert.ok(await only.isVisible() && await search.isVisible());
+        await only.check();
+        assert.equal(await page.locator('.light-button').count(), 1);
+        if (process.env.DECK_TEST_SHOTS) await page.screenshot({
+          path: join(process.env.DECK_TEST_SHOTS, locale + '-' + width + '-closed.png'),
+        });
+        await page.locator('#settings-toggle').click();
+        assert.ok(await only.isChecked());
         await only.uncheck();
       }
     }
@@ -220,7 +243,7 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     assert.equal(await page.locator('#inventory-count').textContent(), '5 / 5 sessions');
     assert.deepEqual(await page.locator('#filters input, #filters select').evaluateAll(nodes => nodes.map(node => node.id)),
       ['language', 'layout', 'sort', 'show-names', 'show-connections', 'show-tooltip', 'state', 'completed',
-        'unread-only', 'hide-inactive-bots', 'hide-paused-bots', 'hide-sleeping-workers', 'paired', 'offline-notices', 'search']);
+        'hide-inactive-bots', 'hide-paused-bots', 'hide-sleeping-workers', 'paired', 'offline-notices', 'search', 'unread-only']);
     const settingsBox = await page.locator('#settings-options').boundingBox();
     const searchBox = await page.locator('#search').boundingBox();
     assert.ok(settingsBox.y + settingsBox.height <= searchBox.y);
@@ -300,6 +323,8 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     assert.deepEqual(await counts(), { paths: 3, active: 1, nodes: 2 });
     await page.mouse.move(510, 950);
     await page.locator('#search').focus();
+    await page.keyboard.press('Tab');
+    assert.ok(await page.locator('#unread-only').evaluate(node => node.matches(':focus-visible')));
     await page.keyboard.press('Tab'); // Real keyboard focus enters parent Bot.
     assert.equal(await page.locator('[data-id="parent"]').evaluate(node => node.matches(':focus-visible')), true);
     assert.equal(await page.locator('#tooltip').textContent(), '[Fixture Bot] 主聊天\n✅ Done\nClick to activate this tab');
@@ -316,10 +341,18 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     await page.locator('#show-connections').check();
     const only = page.getByRole('checkbox', { name: 'Unread only' });
     const visibleIds = () => page.locator('.light-button').evaluateAll(nodes => nodes.map(node => node.dataset.id).sort());
+    await settings.click();
     await only.check();
+    assert.deepEqual(await visibleIds(), ['unread']);
+    await page.locator('#search').fill('unknown');
+    assert.deepEqual(await visibleIds(), []);
+    await page.locator('#search').fill('');
     assert.deepEqual(await visibleIds(), ['unread']);
     await page.reload();
     await page.locator('[data-id="unread"]').waitFor();
+    assert.equal(await page.locator('#settings-options').isVisible(), false);
+    assert.equal(await only.isVisible(), true);
+    assert.equal(await only.isChecked(), true);
     await settings.click();
     assert.equal(await only.isChecked(), true);
     assert.deepEqual(await visibleIds(), ['unread']);

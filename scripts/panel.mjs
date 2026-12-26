@@ -23,14 +23,16 @@ function render(name, source) {
   if (name === 'dots.html') {
     source = replaceOne(source, '<body>', '<body hidden>');
     source = replaceOne(source, 'role="status">Loading sessions…</p>', 'role="status"></p>');
-    source = replaceOne(source, '          <label><input id="hide-inactive-bots"',
-      '          <label><input id="unread-only" type="checkbox"> Unread only</label>\n          <label><input id="hide-inactive-bots"');
     source = replaceOne(source, 'Hide inactive worker workspaces', 'Hide inactive workers');
     const display = '        <fieldset class="settings-group">\n          <legend>Display</legend>';
     source = replaceOne(source, display,
       '        <label class="language-row">Language <select id="language"><option value="auto">Follow Orca</option><option value="en">English</option><option value="zh">简体中文</option></select></label>\n' + display);
     source = replaceOne(source, '      </div>\n      <input id="search"',
       "        <fieldset class=\"settings-group\">\n          <legend>Paired computers</legend>\n          <label title=\"Show Bot chats from paired computers\"><input id=\"paired\" type=\"checkbox\" checked> Paired Bot chats</label>\n          <label title=\"Show alerts for offline paired computers\"><input id=\"offline-notices\" type=\"checkbox\"> Offline alerts</label>\n        </fieldset>\n      </div>\n      <input id=\"search\"");
+    const search = '<input id="search" type="search" aria-label="Find sessions" placeholder="Find sessions">';
+    source = replaceOne(source, '      ' + search,
+      '      <div class="search-row">\n        ' + search + '\n' +
+      '        <label><input id="unread-only" type="checkbox"> Unread only</label>\n      </div>');
     source = replaceOne(source, '      <main id="board">', '      <p id="offline-alert" role="status" hidden></p>\n      <main id="board">');
     source = replaceOne(source, '          <label><input id="show-connections" type="checkbox" checked> Show connections</label>',
       '          <label><input id="show-connections" type="checkbox" checked> Show connections</label>\n          <label><input id="show-tooltip" type="checkbox" checked> Show tooltip</label>');
@@ -38,13 +40,23 @@ function render(name, source) {
       'Time range for completed sessions and inactive bots',
       'Per session: last message, then status or creation time. No time? Choose All. Working, Waiting and Needs You bypass time limits.');
   }
-  if (name === 'dots.css') return replaceOne(source, '.light-button { --light:',
-    '.light-button { user-select: none; --light:') +
-    '\n.language-row { display: flex; align-items: center; gap: 6px; padding-inline: 4px; min-width: 0; }\n' +
-    '.language-row select { flex: 1 1 0; min-width: 0; }\n' +
-    '#offline-alert { margin: 0 0 6px; color: var(--orca-muted-foreground, GrayText); }' +
-    '\n.session-name[data-origin] { text-align: left; line-height: 14px; }\n' +
-    '.session-name[data-origin]::before { content: attr(data-origin); display: block; font-size: 10px; opacity: .8; overflow: hidden; text-overflow: ellipsis; }\n';
+  if (name === 'dots.css') {
+    source = replaceOne(source, '#settings-options {\n  --check-fill:', '#filters {\n  --check-fill:');
+    source = replaceOne(source, '  display: grid;\n  gap: 10px;', '}\n#settings-options {\n  display: grid;\n  gap: 10px;');
+    source = source.replaceAll('.settings-group input', '#filters label input')
+      .replaceAll('.settings-group label:has(input', '#filters label:has(input');
+    source = replaceOne(source, '.settings-group label {',
+      '.search-row { display: flex; align-items: center; gap: 8px; }\n' +
+      '.search-row label { flex: none; white-space: nowrap; font-size: 13px; }\n' +
+      '.search-row label, .settings-group label {');
+    return replaceOne(source, '.light-button { --light:',
+      '.light-button { user-select: none; --light:') +
+      '\n.language-row { display: flex; align-items: center; gap: 6px; padding-inline: 4px; min-width: 0; }\n' +
+      '.language-row select { flex: 1 1 0; min-width: 0; }\n' +
+      '#offline-alert { margin: 0 0 6px; color: var(--orca-muted-foreground, GrayText); }' +
+      '\n.session-name[data-origin] { text-align: left; line-height: 14px; }\n' +
+      '.session-name[data-origin]::before { content: attr(data-origin); display: block; font-size: 10px; opacity: .8; overflow: hidden; text-overflow: ellipsis; }\n';
+  }
   if (name === 'bot-layout.ts') {
     source = replaceOne(source, '  if (row.terminalId || row.titleExact) return row;',
       '  if (row.terminalId || ("terminalPane" in row && row.terminalPane === true) || row.titleExact) return row;');
