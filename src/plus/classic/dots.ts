@@ -35,6 +35,7 @@ const search = element("search", "input");
 const showNames = element("show-names", "input");
 const showConnections = element("show-connections", "input");
 const showTooltipSetting = element("show-tooltip", "input");
+const unreadOnly = element("unread-only", "input");
 const hideInactiveBots = element("hide-inactive-bots", "input");
 const hidePausedBots = element("hide-paused-bots", "input");
 const hideSleepingWorkers = element("hide-sleeping-workers", "input");
@@ -260,6 +261,7 @@ function render() {
   }
   const query = search.value.trim().toLowerCase();
   const selected = snapshot.sessions
+    .filter(row => !unreadOnly.checked || row.unread === true)
     .filter(row => !hiddenBots.has(row.id))
     .filter(row => !(hidePausedBots.checked && row.pausedBot && row.botNeedsYou !== true && row.botNeedsYou !== null) && !(hideSleepingWorkers.checked && row.sleepingWorker))
     .map(row => labelBotSession(row, botLayout))
@@ -414,6 +416,7 @@ try {
   paired.checked = controls?.paired !== false;
   offlineNotices.checked = controls?.offlineNotices === true;
   showTooltipSetting.checked = controls?.showTooltip !== false;
+  unreadOnly.checked = controls?.unreadOnly === true;
   const saved = readControls(controls);
   state.value = saved.state; completed.value = saved.completed; layout.value = saved.layout; sort.value = saved.sort;
   showNames.checked = saved.showNames; showConnections.checked = saved.showConnections;
@@ -425,7 +428,7 @@ filters.addEventListener("input", () => {
   try { localStorage.setItem(preferencesKey, JSON.stringify({ state: state.value, completed: completed.value, layout: layout.value, sort: sort.value,
     paired: paired.checked, offlineNotices: offlineNotices.checked,
     showNames: showNames.checked, showConnections: showConnections.checked, showTooltip: showTooltipSetting.checked,
-    hideInactiveBots: hideInactiveBots.checked, hidePausedBots: hidePausedBots.checked,
+    unreadOnly: unreadOnly.checked, hideInactiveBots: hideInactiveBots.checked, hidePausedBots: hidePausedBots.checked,
     hideSleepingWorkers: hideSleepingWorkers.checked })); } catch { /* No new storage capability. */ }
   if (!showTooltipSetting.checked) tooltip.hidden = true;
   render();

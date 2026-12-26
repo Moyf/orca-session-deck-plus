@@ -4,8 +4,8 @@
   "files": {
     "bot-layout.ts": "2a1fc3e48510195256582a113cb20fc0c17ec3e89240775254b53f899c718382",
     "dots.css": "85566eeafa0852705fb18c4fed804dc6af95866a89ff5ff9f6887f0015841fdb",
-    "dots.html": "ba8e213100693cb6b6252ea3f49ac5992f797ad4c1ba614ef06fe8d772a0e21b",
-    "dots.ts": "be965fe5dfe938103302f7e062e6ac91812e7ba42ad607e2376ff7a3dfb0642f",
+    "dots.html": "1d8de38275c4c4996caeca84f71cde35c5d9f5294aee23e54c8c5593b9f6f06b",
+    "dots.ts": "ad0e46b05a062a40d4d7cfd3fef912b1c75636d26c8a4baf1f0f487ed6bb576e",
     "inventory-view.ts": "836930b3220756d778ebcca2cbc18ce2aa8ee4e0c3f99af7fdc003297715026d",
     "light-visuals.ts": "fc171b48670ccb104f91ced3c2844af96e0586d675e0542c8ec09fe269f90b0b",
     "model.ts": "e7a4a742e936540863eb77dd997bfe54256990fd465ffca6ddd5ad85fedd06a2",
