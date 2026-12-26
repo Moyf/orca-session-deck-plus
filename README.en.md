@@ -17,7 +17,7 @@ See your chats, Bots, and terminals in Orca’s right sidebar. Check the status 
 Requires Orca desktop **1.4.297+** on Windows or macOS. With Orca open, run this in a terminal:
 
 ```sh
-orca plugin install Moyf/orca-session-deck-plus@v0.2.13
+orca plugin install Moyf/orca-session-deck-plus@v0.2.14
 ```
 
 Review the permissions in Orca, enable the plugin, and open **Session Deck Plus** in the right sidebar. Missing older sessions? Choose **All** under **Filters → Time range**. Prefer no hover tips? Turn off **Show tooltip** under **Display**.
@@ -26,6 +26,7 @@ Plus keeps the classic Session Deck layout and is available only by manual insta
 
 ## Version history
 
+- [v0.2.14](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.14): Fixed a v0.2.13 regression that left the session list empty with `local_unavailable` when Electron exposed `app.asar` as a directory. Bun remains supported.
 - [v0.2.13](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.13): Fixed a problem that could prevent sessions from loading when Orca runs plugins with Bun. Electron remains supported. Session reads and navigation now recheck permissions and the active connection.
 - [v0.2.12](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.12): Select Unread only in Filters to show sessions confirmed as unread. This setting defaults to off and remembers your choice.
 - [v0.2.11](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.11): The language selector now has its own row above Display in settings.
