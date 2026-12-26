@@ -17,7 +17,7 @@
 需要 Windows 或 macOS 桌面版 Orca **1.4.297+**。打开 Orca，在终端运行：
 
 ```sh
-orca plugin install Moyf/orca-session-deck-plus@v0.2.10
+orca plugin install Moyf/orca-session-deck-plus@v0.2.11
 ```
 
 按 Orca 提示审核权限并启用插件，再打开右侧栏的 **Session Deck Plus**。列表太短？在 **Filters → Time range** 选 **All**。想关掉悬浮提示？在 **Display** 关闭 **Show tooltip**。
@@ -26,6 +26,7 @@ Plus 延续经典 Session Deck 界面，仅供手动安装，不上 Orca 插件�
 
 ## 版本简史
 
+- [v0.2.11](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.11)：「语言」在设置顶部独占一行，位于「显示」上方。
 - [v0.2.10](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.10)：面板默认跟随 Orca 语言，也可在设置中切换简体中文和英文。
 - [v0.2.9](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.9)：更新设置复选框样式，把布局、排序和筛选排得更紧凑。
 - [v0.2.8](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.8)：记住已验证的本机 Bot 派发关系，让过期的任务连线可以恢复。
