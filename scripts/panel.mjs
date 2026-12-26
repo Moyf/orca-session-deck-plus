@@ -23,8 +23,9 @@ function render(name, source) {
   if (name === 'dots.html') {
     source = replaceOne(source, '<body>', '<body hidden>');
     source = replaceOne(source, 'role="status">Loading sessions…</p>', 'role="status"></p>');
-    source = replaceOne(source, '<legend>Display</legend>',
-      '<legend>Display</legend>\n          <label>Language <select id="language"><option value="auto">Follow Orca</option><option value="en">English</option><option value="zh">简体中文</option></select></label>');
+    const display = '        <fieldset class="settings-group">\n          <legend>Display</legend>';
+    source = replaceOne(source, display,
+      '        <label class="language-row">Language <select id="language"><option value="auto">Follow Orca</option><option value="en">English</option><option value="zh">简体中文</option></select></label>\n' + display);
     source = replaceOne(source, '      </div>\n      <input id="search"',
       "        <fieldset class=\"settings-group\">\n          <legend>Paired computers</legend>\n          <label title=\"Show Bot chats from paired computers\"><input id=\"paired\" type=\"checkbox\" checked> Paired Bot chats</label>\n          <label title=\"Show alerts for offline paired computers\"><input id=\"offline-notices\" type=\"checkbox\"> Offline alerts</label>\n        </fieldset>\n      </div>\n      <input id=\"search\"");
     source = replaceOne(source, '      <main id="board">', '      <p id="offline-alert" role="status" hidden></p>\n      <main id="board">');
@@ -36,7 +37,9 @@ function render(name, source) {
   }
   if (name === 'dots.css') return replaceOne(source, '.light-button { --light:',
     '.light-button { user-select: none; --light:') +
-    '\n#offline-alert { margin: 0 0 6px; color: var(--orca-muted-foreground, GrayText); }' +
+    '\n.language-row { display: flex; align-items: center; gap: 6px; padding-inline: 4px; min-width: 0; }\n' +
+    '.language-row select { flex: 1 1 0; min-width: 0; }\n' +
+    '#offline-alert { margin: 0 0 6px; color: var(--orca-muted-foreground, GrayText); }' +
     '\n.session-name[data-origin] { text-align: left; line-height: 14px; }\n' +
     '.session-name[data-origin]::before { content: attr(data-origin); display: block; font-size: 10px; opacity: .8; overflow: hidden; text-overflow: ellipsis; }\n';
   if (name === 'bot-layout.ts') {
