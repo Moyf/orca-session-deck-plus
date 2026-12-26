@@ -30,7 +30,7 @@ function mock(factory = request => ({ ...request, ok:true, result:{worktrees:[]}
     return socket;
   }};
   const module = {exports:{}};
-  const deps = {'node:path':mac ? path.posix : path.win32, 'node:fs':io, 'node:net':net, 'node:crypto':{...require('node:crypto'),randomUUID:()=> 'request'},
+  const deps = {'./desktop.cjs':{desktopResources:()=>'/fixture'},'node:path':mac ? path.posix : path.win32, 'node:fs':io, 'node:net':net, 'node:crypto':{...require('node:crypto'),randomUUID:()=> 'request'},
     './metadata.cjs':{safePath:()=>true,localAbsolute:()=>true}};
   vm.runInNewContext(source, { module, require:m => { if (!deps[m]) throw Error(m); return deps[m]; },
     Buffer, process:{platform:mac ? "darwin" : "win32",execPath:mac ? "/Applications/Orca.app/Contents/Frameworks/Orca Helper.app/Contents/MacOS/Orca Helper" : 'C:\\Orca\\Orca.exe',getuid:()=>501,env:{ORCA_USER_DATA_PATH:mac ? "/profile" : 'C:\\profile'}},
@@ -86,4 +86,18 @@ test('macOS packaged helper exchanges the same fenced RPC over its Unix socket',
   h.change({...fixture(), transports:[{kind:'unix',endpoint:'/another/o-14-abcd.sock'}]});
   await assert.rejects(c.read('worktree.ps'));
   assert.equal(h.pipes.length, 1);
+});
+
+test('revocation or token rotation while a request is in flight discards its result', async () => {
+  for (const rotate of [false, true]) {
+    let allow = true;
+    const h = mock(req => {
+      if (rotate) h.change({...fixture(),authToken:'other'});
+      else allow = false;
+      return {id:req.id,ok:true,result:{focused:true},_meta:{runtimeId:'abcd-1234'}};
+    });
+    const c = await h.connect(async () => allow);
+    await assert.rejects(c.read('window.focus', {}), {code:'local_unavailable'});
+    assert.equal(h.calls.length, 1);
+  }
 });

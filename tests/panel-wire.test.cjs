@@ -6,14 +6,14 @@ const { registerHooks } = require('node:module');
 // Use the production worker and its dependencies; only resolve the extensionless
 // imports normally resolved by Orca's TS loader. No Orca profile or credentials.
 function enableTypeScriptImports(t) {
-  const hook = registerHooks({
+  const hook = registerHooks?.({
     resolve(specifier, context, next) {
       if (context.parentURL?.includes('/src/') && specifier.startsWith('.') &&
           !/\.\w+$/.test(specifier)) specifier += '.ts';
       return next(specifier, context);
     },
   });
-  t.after(() => hook.deregister());
+  t.after(() => hook?.deregister());
 }
 
 test('native, cached and offline snapshots cross Orca’s JSON-only panel boundary', async t => {
@@ -161,4 +161,30 @@ test('worker status counts native attention once, preserves working, and keeps f
   assert.equal(status.at(-1).tone,'warning');
   rows = [{id:'3',status:'error',botNeedsYou:null}];
   await refresh(); assert.equal(status.at(-1).text,'Sessions 会话 0 working/工作中 · 1 fail/失败'); assert.equal(status.at(-1).tone,'neutral');
+});
+
+test('missing Host APIs, malformed focus results and revoked grants never report exact selection', async t => {
+  enableTypeScriptImports(t);
+  const { createPlusAdapter } = await import('../src/plus/adapter.ts');
+  const api = { grantedCapabilities: ['workspace:read', 'agent:read', 'workspace:write'] };
+  let nativeCalls = 0;
+  const runtime = { inventory: async () => ({sessions:[], relations:[]}),
+    open: async () => { nativeCalls++; return {ok:true, exact:true}; } };
+  const adapter = createPlusAdapter(api, {runtime});
+  const row = {runtimeId:'synthetic', status:'idle', terminalId:'term_test'};
+  const signal = new AbortController().signal;
+  assert.equal((await adapter.inventory()).focusedWorkspaceId, null);
+  assert.equal((await adapter.open(row, signal)).ok, false);
+  for (const focused of [false, 'true', undefined]) {
+    api.host = {call: async () => ({focused})};
+    assert.equal((await adapter.open(row, signal)).exact, false);
+  }
+  api.host = {call: async method => {
+    assert.equal(method, 'terminal.focus');
+    api.grantedCapabilities.pop();
+    return {focused:true};
+  }};
+  assert.equal((await adapter.open(row, signal)).ok, false);
+  assert.equal((await adapter.open({...row, terminalId:null}, signal)).ok, false);
+  assert.equal(nativeCalls, 0);
 });

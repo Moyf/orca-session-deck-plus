@@ -6,11 +6,11 @@ const { registerHooks } = require('node:module');
 const { createLocalRuntime } = require('../src/plus/local-runtime.cjs');
 
 test('a terminal in a Bot workspace resolves the exact native pane, never the Bot chat', async t => {
-  const hook = registerHooks({resolve(s, c, next) {
+  const hook = registerHooks?.({resolve(s, c, next) {
     if (c.parentURL?.includes('/src/') && s.startsWith('.') && !/\.\w+$/.test(s)) s += '.ts';
     return next(s, c);
   }});
-  t.after(() => hook.deregister());
+  t.after(() => hook?.deregister());
   const { createDeckWorker } = await import('../src/plus/deck-worker.ts');
   const { createPlusAdapter } = await import('../src/plus/adapter.ts');
   const wid = 'folder:w', paneKey = 'tab:leaf', title = 'Manual';

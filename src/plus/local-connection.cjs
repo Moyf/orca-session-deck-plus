@@ -40,9 +40,7 @@ function endpointFor(meta, platform = process.platform, profile = process.env.OR
 }
 function readOwnerSession() {
   const profile = process.env.ORCA_USER_DATA_PATH;
-  const desktop = process.platform === 'win32' ? /^orca\.exe$/i.test(path.basename(process.execPath))
-    : process.platform === 'darwin' && /\/Contents\/(?:MacOS\/Orca|Frameworks\/Orca Helper\.app\/Contents\/MacOS\/Orca Helper)$/.test(process.execPath) && safePath(process.execPath);
-  if (!desktop || !localAbsolute(profile) || !safePath(profile)) throw fail();
+  if (!require('./desktop.cjs').desktopResources() || !localAbsolute(profile) || !safePath(profile)) throw fail();
   const file = path.join(profile, 'orca-runtime.json');
   if (!safePath(file)) throw fail();
   const fd = fs.openSync(file, 'r');
@@ -54,7 +52,7 @@ function readOwnerSession() {
       if (fs.readSync(fd, buf, 0, buf.length, 0) !== st.size || !safePath(file)) throw fail();
       const meta = JSON.parse(buf.subarray(0, st.size).toString('utf8'));
       const endpoint = endpointFor(meta);
-      return { runtimeId: meta.runtimeId, endpoint, authToken: meta.authToken };
+      return { profile, runtimeId: meta.runtimeId, endpoint, authToken: meta.authToken };
     } finally { buf.fill(0); }
   } finally { fs.closeSync(fd); }
 }
@@ -105,15 +103,21 @@ function exchange(owner, method, params, timeout, signal) {
 async function connectLocal(authorize) {
   if (!authorize || !await authorize(false)) throw fail();
   const owner = readOwnerSession();
+  function verifyOwner() {
+    const current = readOwnerSession();
+    if (current.profile !== owner.profile || current.runtimeId !== owner.runtimeId ||
+        current.endpoint !== owner.endpoint || current.authToken !== owner.authToken) throw fail();
+    return current;
+  }
   return { metadata: { runtimeId: owner.runtimeId },
     async read(method, params, timeout = 15000, signal) {
       const write = writes.has(method);
       if ((!write && !reads.has(method)) || !await authorize(write)) throw fail();
-      const current = readOwnerSession();
-      if (current.runtimeId !== owner.runtimeId || current.endpoint !== owner.endpoint || current.authToken !== owner.authToken) throw fail();
+      const current = verifyOwner();
       if (signal?.aborted) throw fail();
       const result = await exchange(current, method, params, timeout, signal);
-      if (readOwnerSession().runtimeId !== owner.runtimeId) throw fail();
+      if (signal?.aborted || !await authorize(write)) throw fail();
+      verifyOwner();
       // agent.show also includes display/last-reply summaries on some Orca versions.
       // Carry only the root and place identity used by Bot routing; never expose those extras.
       if (method === 'agent.show') return {

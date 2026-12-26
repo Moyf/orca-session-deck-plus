@@ -163,6 +163,8 @@ test('Windows uses only the paired client bundled beside Orca.exe', async () => 
   const store = path.join(root, 'shared/remote-runtime/host-store/runtime-environment-store');
   const module = { exports: {} }, files = [];
   const deps = {
+    'node:fs': { statSync: () => ({isFile:()=>true}) },
+    './desktop.cjs': { desktopResources: () => path.dirname(path.dirname(root)) },
     "./bot-avatar.cjs": require("../src/plus/bot-avatar.cjs"),
     'node:path': path,
     './metadata.cjs': { safePath: file => files.push(file), uuid: () => true },
