@@ -152,6 +152,10 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
       await page.setViewportSize({ width, height: viewport.height });
       for (const [locale, caption, heading] of [['en', 'Language', 'Display'], ['zh', '语言', '显示']]) {
         await language.selectOption(locale);
+        const only = page.getByRole('checkbox', { name: locale === 'zh' ? '仅看未读' : 'Unread only', exact: true });
+        assert.equal(await only.isChecked(), false);
+        assert.equal(await page.getByRole('checkbox', { name: locale === 'zh' ? '隐藏不活跃的工作者' : 'Hide inactive workers', exact: true }).count(), 1);
+        await only.check();
         const row = page.locator('#settings-options > label').filter({ has: language });
         assert.equal(await row.evaluate(node => node.firstChild.textContent.trim()), caption);
         const legend = page.locator('#settings-options > label + fieldset legend');
@@ -168,6 +172,7 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
         if (process.env.DECK_TEST_SHOTS) await page.locator('#settings-options').screenshot({
           path: join(process.env.DECK_TEST_SHOTS, locale + '-' + width + '.png'),
         });
+        await only.uncheck();
       }
     }
     await page.setViewportSize(viewport);
@@ -215,7 +220,7 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     assert.equal(await page.locator('#inventory-count').textContent(), '5 / 5 sessions');
     assert.deepEqual(await page.locator('#filters input, #filters select').evaluateAll(nodes => nodes.map(node => node.id)),
       ['language', 'layout', 'sort', 'show-names', 'show-connections', 'show-tooltip', 'state', 'completed',
-        'hide-inactive-bots', 'hide-paused-bots', 'hide-sleeping-workers', 'paired', 'offline-notices', 'search']);
+        'unread-only', 'hide-inactive-bots', 'hide-paused-bots', 'hide-sleeping-workers', 'paired', 'offline-notices', 'search']);
     const settingsBox = await page.locator('#settings-options').boundingBox();
     const searchBox = await page.locator('#search').boundingBox();
     assert.ok(settingsBox.y + settingsBox.height <= searchBox.y);
@@ -309,10 +314,50 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     assert.equal(await page.locator('#settings-options').isVisible(), false);
     await settings.click();
     await page.locator('#show-connections').check();
+    const only = page.getByRole('checkbox', { name: 'Unread only' });
+    const visibleIds = () => page.locator('.light-button').evaluateAll(nodes => nodes.map(node => node.dataset.id).sort());
+    await only.check();
+    assert.deepEqual(await visibleIds(), ['unread']);
+    await page.reload();
+    await page.locator('[data-id="unread"]').waitFor();
+    await settings.click();
+    assert.equal(await only.isChecked(), true);
+    assert.deepEqual(await visibleIds(), ['unread']);
+    await page.evaluate(() => {
+      const [bot, paired, worker, sleeping, unknown] = window.fixture.sessions;
+      bot.unread = sleeping.unread = true;
+      Object.assign(paired, { hostId: 'runtime:remote', unread: true });
+      unknown.status = 'working';
+      window.fixtureUpdate(worker.id, false);
+    });
+    assert.deepEqual(await visibleIds(), ['owner', 'parent', 'read']);
+    await page.locator('#hide-sleeping-workers').check();
+    await page.locator('#hide-paused-bots').check();
+    assert.deepEqual(await visibleIds(), ['parent']);
+    await page.locator('#state').selectOption('working');
+    assert.deepEqual(await visibleIds(), []);
+    assert.equal(await page.locator('#notice').textContent(), 'No sessions match these filters.');
+    await page.locator('#state').selectOption('all');
+    await page.locator('#completed').selectOption('hide');
+    assert.deepEqual(await visibleIds(), []);
+    await page.locator('#completed').selectOption('60');
+    assert.deepEqual(await visibleIds(), ['parent']);
+    await page.locator('#search').fill('no-match');
+    assert.deepEqual(await visibleIds(), []);
+    await page.locator('#search').fill('');
+    await page.evaluate(() => window.fixtureUpdate('parent', false));
+    assert.deepEqual(await visibleIds(), []);
+    await only.uncheck();
+    assert.deepEqual(await visibleIds(), ['parent', 'unknown', 'unread']);
+    await page.locator('#hide-sleeping-workers').uncheck();
+    await page.locator('#hide-paused-bots').uncheck();
+    await page.reload();
+    await page.locator('[data-id="unread"]').waitFor();
+    await settings.click();
     const botFilters = page.getByRole('group', { name: 'Filters' });
     assert.deepEqual(await page.locator('#settings-options fieldset legend').allTextContents(), ['Display', 'Filters', 'Paired computers']);
     for (const [label, affected] of [
-      ['Hide paused bots', 'owner'], ['Hide inactive worker workspaces', 'read'],
+      ['Hide paused bots', 'owner'], ['Hide inactive workers', 'read'],
     ]) {
       const control = botFilters.getByRole('checkbox', { name: label });
       assert.equal(await control.isChecked(), false);
@@ -502,6 +547,6 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
     assert.deepEqual(await ids(), ['parent', 'sibling', 'unknown', 'unread']);
     await clickUnknownChat(page);
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({ ok: true, checks: ['localized-first-paint', 'late-avatar-layout', 'refresh-avatar-source', 'stable-lamp', 'default-on', 'saved-off', 'child-hover', 'keyboard-parent', 'owner-label', 'curves', 'read/unread/unknown', 'failed-open-preserves-unread', 'new-click-cancels-old', 'pending-duplicate-deduped', 'stale-open-reply-ignored', 'read-to-new-unread', 'narrow-layout', 'private-display-filters', 'time-range-inactive-bots', 'needs-you-and-working', 'exact-route-hints'], errors: 0 }));
+    console.log(JSON.stringify({ ok: true, checks: ['localized-first-paint', 'late-avatar-layout', 'refresh-avatar-source', 'stable-lamp', 'default-on', 'saved-off', 'child-hover', 'keyboard-parent', 'owner-label', 'curves', 'read/unread/unknown', 'failed-open-preserves-unread', 'new-click-cancels-old', 'pending-duplicate-deduped', 'stale-open-reply-ignored', 'read-to-new-unread', 'narrow-layout', 'private-display-filters', 'unread-only', 'time-range-inactive-bots', 'needs-you-and-working', 'exact-route-hints'], errors: 0 }));
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

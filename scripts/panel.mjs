@@ -23,6 +23,9 @@ function render(name, source) {
   if (name === 'dots.html') {
     source = replaceOne(source, '<body>', '<body hidden>');
     source = replaceOne(source, 'role="status">Loading sessions…</p>', 'role="status"></p>');
+    source = replaceOne(source, '          <label><input id="hide-inactive-bots"',
+      '          <label><input id="unread-only" type="checkbox"> Unread only</label>\n          <label><input id="hide-inactive-bots"');
+    source = replaceOne(source, 'Hide inactive worker workspaces', 'Hide inactive workers');
     const display = '        <fieldset class="settings-group">\n          <legend>Display</legend>';
     source = replaceOne(source, display,
       '        <label class="language-row">Language <select id="language"><option value="auto">Follow Orca</option><option value="en">English</option><option value="zh">简体中文</option></select></label>\n' + display);
@@ -162,6 +165,14 @@ const offlineAlert = element("offline-alert", "p");`);
     '    showNames: showNames.checked, showConnections: showConnections.checked, showTooltip: showTooltipSetting.checked,');
   source = replaceOne(source, '    hideSleepingWorkers: hideSleepingWorkers.checked })); } catch { /* No new storage capability. */ }\n  render();',
     '    hideSleepingWorkers: hideSleepingWorkers.checked })); } catch { /* No new storage capability. */ }\n  if (!showTooltipSetting.checked) tooltip.hidden = true;\n  render();');
+  source = replaceOne(source, 'const hideInactiveBots =',
+    'const unreadOnly = element("unread-only", "input");\nconst hideInactiveBots =');
+  source = replaceOne(source, '  const selected = snapshot.sessions',
+    '  const selected = snapshot.sessions\n    .filter(row => !unreadOnly.checked || row.unread === true)');
+  source = replaceOne(source, '  const saved = readControls(controls);',
+    '  unreadOnly.checked = controls?.unreadOnly === true;\n  const saved = readControls(controls);');
+  source = replaceOne(source, '    hideInactiveBots: hideInactiveBots.checked,',
+    '    unreadOnly: unreadOnly.checked, hideInactiveBots: hideInactiveBots.checked,');
   source = 'import { panelLanguage } from "./language";\n' + source;
   source = replaceOne(source, "const deck = element",
     "const languageSelect = element(\"language\", \"select\");\nconst { t, sync } = panelLanguage(languageSelect, () => (orca as { locale?: string }).locale);\nconst deck = element");
