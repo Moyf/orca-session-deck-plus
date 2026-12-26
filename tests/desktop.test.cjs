@@ -30,7 +30,7 @@ function host(win, mode) {
       safePath: f => !links.has(f)} };
   const module = { exports: {} };
   vm.runInNewContext(source, { module, process: proc, Bun: main, require: id => deps[id] });
-  return { read: module.exports.desktopResources, proc, main, resources, entry, app, links, missing, profile, paths };
+  return { read: module.exports.desktopResources, deps, proc, main, resources, entry, app, links, missing, profile, paths };
 }
 
 for (const win of [true, false]) for (const mode of ['electron', 'bundled', 'download']) {
@@ -114,4 +114,27 @@ test('CLI and mascot resolve only through the verified desktop, never beside the
   h.proc.connected = false;
   assert.equal(packagedCli(),null);
   assert.equal(readDesktopMascot('A1'),null);
+});
+
+for (const win of [true, false]) test('Electron ASAR overlay requires a physical regular archive on ' + (win ? 'Windows' : 'macOS'), () => {
+  const h = host(win, 'electron');
+  h.proc.versions.electron = '45.6.1';
+  const archive = h.paths.join(h.resources, 'app.asar');
+  const overlay = h.deps['node:fs'];
+  const stat = overlay.statSync;
+  overlay.statSync = f => f === archive ? { isFile: () => false, isDirectory: () => true } : stat(f);
+  assert.equal(h.read(), null);
+  const raw = h.deps['original-fs'] = { statSync: stat, lstatSync: stat, realpathSync: { native: f => f } };
+  assert.equal(h.read(), h.resources);
+  h.links.add(archive);
+  assert.equal(h.read(), null);
+  h.links.clear();
+  raw.realpathSync.native = () => h.app;
+  assert.equal(h.read(), null);
+  raw.realpathSync.native = f => f;
+  raw.lstatSync = () => ({ isFile: () => false });
+  assert.equal(h.read(), null);
+  raw.lstatSync = stat;
+  h.missing.add(archive);
+  assert.equal(h.read(), null);
 });
