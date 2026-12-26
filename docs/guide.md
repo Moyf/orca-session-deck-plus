@@ -66,6 +66,6 @@ orca plugin test .
 
 ## 面板语言 / Panel language
 
-在设置 → 显示 → 语言中选择跟随 Orca、简体中文或 English。手动选择立即生效，并在面板存储可用时保留。跟随模式使用 Orca 的面板语言，中文以外的语言回退到英文。若主程序切换语言后仍显示原语言，请重新打开面板。Orca 的命令、插件设置和状态栏使用双语文案。
+在设置 → 语言中选择跟随 Orca、简体中文或 English。手动选择立即生效，并在面板存储可用时保留。跟随模式使用 Orca 的面板语言，中文以外的语言回退到英文。若主程序切换语言后仍显示原语言，请重新打开面板。Orca 的命令、插件设置和状态栏使用双语文案。
 
-Settings → Display → Language follows Orca by default. Chinese locales use Simplified Chinese, with English as the fallback. Overrides apply immediately and persist when frame storage is available. Reopen the panel if Orca has not delivered its new locale yet. Host commands, plugin settings and the status bar use bilingual labels.
+Settings → Language follows Orca by default. Chinese locales use Simplified Chinese, with English as the fallback. Overrides apply immediately and persist when frame storage is available. Reopen the panel if Orca has not delivered its new locale yet. Host commands, plugin settings and the status bar use bilingual labels.
