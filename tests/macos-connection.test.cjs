@@ -8,7 +8,7 @@ const meta = endpoint => ({pid:14,runtimeId:'abcd-1234',authToken:'synthetic-onl
 function load(profile, options = {}) {
   const module = {exports:{}};
   const stats = p => ({uid:501,mode:0o700,isDirectory:()=>!p.endsWith('.sock'),isSocket:()=>p.endsWith('.sock'),...options.stat?.(p)});
-  const deps = {'node:fs':{lstatSync:stats},'node:path':path.posix,'node:crypto':crypto,'node:net':net,
+  const deps = {'./desktop.cjs':{desktopResources:()=>null},'node:fs':{lstatSync:stats},'node:path':path.posix,'node:crypto':crypto,'node:net':net,
     './metadata.cjs':{safePath:()=>true,localAbsolute:p=>typeof p==='string' && p.startsWith('/') && !p.startsWith('//')},...options.deps};
   vm.runInNewContext(source,{module,require:n=>deps[n],Buffer,setTimeout,clearTimeout,
     process:{platform:'darwin',getuid:()=>501,env:{ORCA_USER_DATA_PATH:profile},
@@ -55,7 +55,7 @@ test('real Darwin Unix socket round trip uses only a synthetic profile and crede
   const actualMetadata=require('../src/plus/metadata.cjs');
   const execPath='/fixture/Orca.app/Contents/MacOS/Orca';
   const metadata={...actualMetadata,safePath:p=>p===execPath || actualMetadata.safePath(p)};
-  const c=await load(profile,{deps:{'node:fs':fs,'./metadata.cjs':metadata},process:{execPath,getuid:()=>process.getuid()}}).connectLocal(async write=>!write);
+  const c=await load(profile,{deps:{'./desktop.cjs':{desktopResources:()=>'/fixture'},'node:fs':fs,'./metadata.cjs':metadata},process:{execPath,getuid:()=>process.getuid()}}).connectLocal(async write=>!write);
   assert.equal((await c.read('worktree.ps')).worktrees.length,0);
   fs.chmodSync(endpoint,0o666);
   await assert.rejects(c.read('worktree.ps'),{code:'local_unavailable'});

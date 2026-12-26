@@ -14,12 +14,24 @@ export function createPlusAdapter(orca: OrcaWorkerApi, overrides: { runtime?: Lo
     orca.grantedCapabilities.includes(capability);
   const canRead = () => granted("agent:read") && granted("workspace:read");
   const canWrite = () => canRead() && granted("workspace:write");
+  const context = async () => {
+    if (!canRead()) return null;
+    try {
+      const result = await orca.host.call("workspace.readContext");
+      return canRead() ? result : null;
+    } catch { return null; }
+  };
   const native = overrides.runtime ?? createLocalRuntime(undefined, {
     storage: orca.grantedCapabilities.includes("storage:own") ? orca.storage : undefined,
     authorize: async write => write ? canWrite() : canRead(),
-    focused: async signal => (await orca.host.call("workspace.readContext", undefined, { signal }))?.workspaceId,
+    focused: async signal => {
+      requireRead();
+      const result = await orca.host.call("workspace.readContext", undefined, { signal });
+      requireRead();
+      return result?.workspaceId;
+    },
     openFolder: async (workspaceId, signal) => canWrite() && !signal?.aborted &&
-      (await orca.host.call("workspace.open", { workspaceId }, { signal })).opened,
+      (await orca.host.call("workspace.open", { workspaceId }, { signal }))?.opened === true && canWrite() && !signal?.aborted,
   });
   const requireRead = () => {
     if (!canRead()) throw Object.assign(new Error("Local read permission required"), { code: "capability_denied" });
@@ -30,7 +42,7 @@ export function createPlusAdapter(orca: OrcaWorkerApi, overrides: { runtime?: Lo
     async inventory() {
       requireRead();
       const data = await native.inventory();
-      const context = await orca.host.call("workspace.readContext").catch(() => null);
+      const focused = await context();
       requireRead();
       // Cached panel clicks must not rebind across a replaced runtime, tab or Bot target.
       const ids = new Map(data.sessions.map(row => [row.id, row.hostId?.startsWith("runtime:") ? row.id
@@ -43,28 +55,37 @@ export function createPlusAdapter(orca: OrcaWorkerApi, overrides: { runtime?: Lo
         ...("terminalSurface" in row ? [row.terminalSurface] : []),
         ...("botTargetKey" in row ? [row.botTargetKey] : []),
       ])]));
-      return { ...data, focusedWorkspaceId: context?.workspaceId ?? null,
+      return { ...data, focusedWorkspaceId: focused?.workspaceId ?? null,
         sessions: data.sessions.map(row => ({ ...row, id: ids.get(row.id)! })),
         relations: data.relations.map(r => ({ ...r, from: ids.get(r.from)!, to: ids.get(r.to)! })) };
     },
     async active(snapshot) {
       if (!canRead()) return null;
-      const before = await orca.host.call("workspace.readContext");
+      const before = await context();
       if (!before?.workspaceId) return null;
       const id = await native.activeSession(before.workspaceId, snapshot.sessions);
-      const after = await orca.host.call("workspace.readContext");
+      const after = await context();
       return canRead() && before.workspaceId === after?.workspaceId ? id : null;
     },
     async avatar(row) {
       if (!canRead() || !row.runtimeId || row.status === "offline" || !native.avatar) return null;
-      const src = await native.avatar(row);
-      return canRead() ? src : null;
+      try {
+        const src = await native.avatar(row);
+        return canRead() ? src : null;
+      } catch { return null; }
     },
     async open(row, signal, clickedAt) {
       if (!canWrite() || signal.aborted) return { ok: false, exact: false, message: "Workspace navigation is not permitted or was cancelled." };
       if (!row.runtimeId || row.status === "offline") return { ok: false, exact: false, message: "Full local session data is unavailable; no request sent." };
-      if (row.terminalId) return terminal.open(row, signal);
-      return native.open(row, signal, clickedAt);
+      const unconfirmed = { ok: false, exact: false, message: "Navigation not confirmed. Refresh before retrying." };
+      // Never retry an unconfirmed mutation through another transport.
+      try {
+        const result = row.terminalId
+          ? await terminal.open(row, signal)
+          : await native.open(row, signal, clickedAt);
+        return canWrite() && !signal.aborted && typeof result?.ok === "boolean" &&
+          typeof result.exact === "boolean" ? result : unconfirmed;
+      } catch { return unconfirmed; }
     },
   };
 }

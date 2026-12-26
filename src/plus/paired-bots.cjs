@@ -7,19 +7,23 @@ const { avatarKey, mascotId, createBotAvatarCache } = require('./bot-avatar.cjs'
 
 // Resolve only modules shipped next to the desktop verified by connectLocal.
 function desktop() {
-  const resources = process.platform === 'win32' ? path.join(path.dirname(process.execPath), 'resources')
-    : process.execPath.replace(/\/Contents\/(?:MacOS\/Orca|Frameworks\/Orca Helper\.app\/Contents\/MacOS\/Orca Helper)$/, '/Contents/Resources');
+  const resources = require('./desktop.cjs').desktopResources();
+  if (!resources) throw Error();
   const root = path.join(resources, 'app.asar.unpacked', 'out');
   const store = path.join(root, 'shared/remote-runtime/host-store/runtime-environment-store');
   const cli = path.join(root, 'cli/runtime/client.js');
-  if (![store + '-execution.js', store + '.js', cli].every(safePath)) throw Error();
+  if (![store + '-execution.js', store + '.js', cli].every(f => safePath(f) && fs.statSync(f).isFile())) throw Error();
   const placement = require(store + '-execution.js');
   if (!placement.environmentStoreRunsInline()) placement.useInlineEnvironmentStoreForCli();
   const { listEnvironments } = require(store + '.js');
   const { RuntimeClient } = require(cli);
   const profile = process.env.ORCA_USER_DATA_PATH;
   return {
-    list: () => listEnvironments(profile),
+    list: () => {
+      if (profile !== process.env.ORCA_USER_DATA_PATH ||
+          resources !== require('./desktop.cjs').desktopResources()) throw Error();
+      return listEnvironments(profile);
+    },
     client: id => new RuntimeClient(profile, 3000, null, id),
     mascot: readDesktopMascot
   };
@@ -31,13 +35,16 @@ const owner = (bots, workspace) => one(bots.filter(b => b.hostId === 'local' && 
 function readDesktopMascot(id) {
   if (!/^[A-Z]\d$/.test(id)) return null;
   try {
-    const resources = process.platform === 'win32' ? path.join(path.dirname(process.execPath), 'resources')
-      : process.execPath.replace(/\/Contents\/(?:MacOS\/Orca|Frameworks\/Orca Helper\.app\/Contents\/MacOS\/Orca Helper)$/, '/Contents/Resources');
+    const resources = require('./desktop.cjs').desktopResources();
+    if (!resources) return null;
     const dir = path.join(resources, 'app.asar.unpacked/out/renderer/assets');
+    if (!safePath(dir)) return null;
     const name = one(fs.readdirSync(dir).filter(f => /^([A-Z]\d)-[\w-]{8}\.webp$/.exec(f)?.[1] === id));
     if (!name) return null;
     const file = path.join(dir, name);
-    if (!safePath(file) || fs.statSync(file).size > 640 * 1024) return null;
+    if (!safePath(file)) return null;
+    const st = fs.statSync(file);
+    if (!st.isFile() || !st.size || st.size > 640 * 1024) return null;
     return 'data:image/webp;base64,' + fs.readFileSync(file).toString('base64');
   } catch { return null; }
 }
@@ -76,7 +83,7 @@ function createPairedBots({ authorize: allowed, changed, focused, statusOf, curr
     if (!await authorize(false)) throw Error();
     api ??= desktop();
     const list = await api.list();
-    lifetime.signal.throwIfAborted();
+    if (!await authorize(false)) throw Error();
     return list.filter(h => uuid(h.id) && uuid(h.runtimeId) && Number.isSafeInteger(h.pairingRevision))
       .map(({ id, name, runtimeId, pairingRevision }) => ({ id, name: clean(name) || id, runtimeId, pairingRevision }));
   }
@@ -89,7 +96,7 @@ function createPairedBots({ authorize: allowed, changed, focused, statusOf, curr
     return async (method, params = {}) => {
       if (!await authorize(false)) throw Error();
       const frame = await rpc.call(method, params);
-      if (lifetime.signal.aborted || frame._meta.runtimeId !== host.runtimeId) throw Error();
+      if (!await authorize(false) || frame._meta.runtimeId !== host.runtimeId) throw Error();
       return frame.result;
     };
   }
@@ -230,7 +237,7 @@ function createPairedBots({ authorize: allowed, changed, focused, statusOf, curr
       const bot = await current();
       if (!bot || lifetime.signal.aborted) return null;
       const builtin = mascot(bot);
-      if (builtin) return api.mascot(builtin);
+      if (builtin) return await resolve(row) ? api.mascot(builtin) : null;
       const src = await avatars(row.botAvatarKey, async () => {
         const image = await call('bots.avatar.read', { botId: row.botId });
         return await current() ? image : null;

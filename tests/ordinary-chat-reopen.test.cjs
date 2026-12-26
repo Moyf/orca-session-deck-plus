@@ -29,8 +29,8 @@ test('only the matching local native primary key is eligible: no transcript scan
 });
 test('real panel handler on a recently closed tab restores that exact OpenCode conversation once; no create/ack of unknown turn',async t=>{
   const {put} = journal(t); put('one'); put('two');
-  const hook = registerHooks({ resolve(s,c,n){return n(c.parentURL?.includes('/src/') && s.startsWith('.') && !/\.\w+$/.test(s)?s+'.ts':s,c);} });
-  t.after(()=>hook.deregister());
+  const hook = registerHooks?.({ resolve(s,c,n){return n(c.parentURL?.includes('/src/') && s.startsWith('.') && !/\.\w+$/.test(s)?s+'.ts':s,c);} });
+  t.after(()=>hook?.deregister());
   const { createDeckWorker } = await import('../src/plus/deck-worker.ts');
   const { createPlusAdapter } = await import('../src/plus/adapter.ts');
   const tab=id=>({id:'tab-'+id,sessionId:id,type:'agent-session',agent:'opencode2',title:'OpenCode 2 Chat'});
