@@ -144,11 +144,11 @@ header:has(#refresh[data-state="failed"]) #refresh-status { color: var(--orca-de
 @keyframes flow { to { stroke-dashoffset: -24; } }
 #bots { margin: 4px 0 20px; }
 #bots h2 { margin: 0 0 3px 3px; font-size: 11px; font-weight: 500; color: var(--orca-muted-foreground, GrayText); }
-#deck, #bot-deck { position: relative; display: flex; flex-wrap: wrap; align-content: start; gap: 2px; }
-#board[data-layout="grid"] :is(#deck, #bot-deck):not(.hide-names) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 120px), 1fr)); }
+#deck, #bot-deck, #pin-deck { position: relative; display: flex; flex-wrap: wrap; align-content: start; gap: 2px; }
+#board[data-layout="grid"] :is(#deck, #bot-deck, #pin-deck):not(.hide-names) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 120px), 1fr)); }
 .light-button { user-select: none; --light: #acacac; min-width: 32px; max-width: 100%; height: 32px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 6px; }
 /* Short titles keep their natural width; at typical sidebar widths, two long titles can share a row. */
-#board:not([data-layout="grid"]) :is(#deck, #bot-deck):not(.hide-names) .light-button { max-width: min(100%, 208px, max(128px, calc(50% - 1px))); }
+#board:not([data-layout="grid"]) :is(#deck, #bot-deck, #pin-deck):not(.hide-names) .light-button { max-width: min(100%, 208px, max(128px, calc(50% - 1px))); }
 .hide-names .light-button { width: 32px; justify-content: center; padding: 0; }
 .hide-names .session-name { display: none; }
 .session-name { min-width: 0; padding-bottom: 2px; border-bottom: 1px solid transparent; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -231,3 +231,23 @@ header:has(#refresh[data-state="failed"]) #refresh-status { color: var(--orca-de
 #offline-alert { margin: 0 0 6px; color: var(--orca-muted-foreground, GrayText); }
 .session-name[data-origin] { text-align: left; line-height: 14px; }
 .session-name[data-origin]::before { content: attr(data-origin); display: block; font-size: 10px; opacity: .8; overflow: hidden; text-overflow: ellipsis; }
+
+#pin-deck { padding-block: 3px 7px; margin-bottom: 7px; border-bottom: 1px solid var(--orca-border, GrayText); }
+#pin-deck.hide-names .light-button { width: 48px; gap: 4px; }
+#pin-deck.hide-names .light-button[aria-current="true"]::after { left: calc(50% + 8px); }
+#pin-deck .light-button::before {
+  content: ""; flex: none; width: 12px; height: 12px; transform: rotate(32deg);
+  background: var(--orca-primary, light-dark(#3564ae, #94bffd));
+  clip-path: polygon(20% 5%,80% 5%,80% 17%,71% 20%,71% 48%,90% 62%,90% 70%,56% 70%,50% 100%,44% 70%,10% 70%,10% 62%,29% 48%,29% 20%,20% 17%);
+}
+#hidden-sessions { color: var(--orca-foreground, CanvasText); background: var(--orca-accent, ButtonFace); padding: 0 6px; border: 0; border-radius: 5px; }
+#hidden-sessions:hover { text-decoration: underline; }
+#session-actions {
+  position: fixed; z-index: 100; box-sizing: border-box; width: min(232px, 100vw - 8px);
+  max-height: calc(100dvh - 8px); overflow: auto; overscroll-behavior: contain; padding: 4px;
+  background: var(--orca-popover, Canvas); color: var(--orca-foreground, CanvasText);
+  border: 1px solid var(--orca-border, GrayText); border-radius: 9px; box-shadow: 0 6px 22px #0003;
+}
+#session-actions button { display: block; width: 100%; text-align: start; border: 0; background: transparent; padding: 7px 9px; border-radius: 5px; overflow-wrap: anywhere; }
+#session-actions small { display: block; opacity: .72; margin-top: 2px; }
+#session-actions button:is(:hover, :focus-visible) { background: var(--orca-accent, ButtonFace); outline-offset: -2px; }

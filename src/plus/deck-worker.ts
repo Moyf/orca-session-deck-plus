@@ -102,6 +102,7 @@ export function createDeckWorker(createAdapter: (orca: OrcaWorkerApi) => PlusDec
         snapshot = {
           ...snapshot,
           sessions: snapshot.sessions.map((row) => ({ ...row, needsReview: false, reviewTurn: undefined, createdAt: undefined, lastMessageAt: undefined, status: "offline" })),
+          ...(deckErrorCode(error) === "capability_denied" ? { sessions: [], relations: [], focusedWorkspaceId: null, coverage: undefined, offlineDevices: [] } : {}),
           warnings: [],
           error: deckErrorCode(error) === "capability_denied"
             ? "Session Deck Plus needs Orca permission to read workspaces and agent sessions."

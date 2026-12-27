@@ -90,6 +90,7 @@ const avatarPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC
   let browser;
   try {
     browser = await chromium.launch({ headless: true, ...(process.env.DECK_TEST_CHROMIUM ? { executablePath: process.env.DECK_TEST_CHROMIUM } : {}) });
+    await require('./organization-smoke.cjs')(browser, 'http://127.0.0.1:' + server.address().port);
     // Stall both module startup and the first inventory read to exercise first paint.
     const startup = await browser.newPage();
     let releaseModule;
