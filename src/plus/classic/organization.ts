@@ -45,6 +45,12 @@ export function organization() {
     if (action === "restore") hidden.delete(id);
     save();
   }
+  // Only restore the specific identities supplied by the current inventory.
+  // Other sources may be unavailable or have been switched off.
+  function restoreSessions(rows: Session[]) {
+    for (const row of rows) hidden.delete(identity(row));
+    save();
+  }
   function reconcile(rows: Session[]) {
     let changed = false;
     for (const row of rows) {
@@ -78,5 +84,5 @@ export function organization() {
     const pinned = [...pins].flatMap(id => available.get(id) ?? []);
     return { pinned, concealed, ordinary };
   }
-  return { key, load, change, reconcile, partition, pinned: (row: Session) => pins.has(identity(row)) };
+  return { key, load, change, restoreSessions, reconcile, partition, pinned: (row: Session) => pins.has(identity(row)) };
 }

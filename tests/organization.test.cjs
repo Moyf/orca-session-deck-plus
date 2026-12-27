@@ -53,3 +53,19 @@ test('pins retain order through hide, reload, missing inventory and background a
     else delete globalThis.localStorage;
   }
 });
+
+test('batch restore preserves unavailable identities, pins and individually hidden Bot sessions', () => {
+  const prefs = organization();
+  const bot = { ...row, botHome: true, sessionId: 'home', id: 'home' };
+  const paired = { ...bot, hostId: 'runtime:other', id: 'remote' };
+  const absent = { ...row, workspaceId: 'missing', id: 'absent' };
+  const second = { ...row, sessionId: 'b', id: 'b' };
+  const rows = [row, second, bot, paired, absent];
+  prefs.change(row, 'pin');
+  prefs.change(bot, 'pin');
+  for (const target of rows) prefs.change(target, 'hide');
+  prefs.restoreSessions([row, second]);
+  assert.deepEqual(prefs.partition(rows), { pinned: [row], ordinary: [second], concealed: [bot, paired, absent] });
+  prefs.change(bot, 'restore');
+  assert.deepEqual(prefs.partition(rows).pinned, [row, bot]);
+});

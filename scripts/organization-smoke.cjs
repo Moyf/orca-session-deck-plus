@@ -199,6 +199,72 @@ module.exports = async function organizationSmoke(browser, url) {
     window.fixtureUpdate('unknown', true);
   });
   assert.ok(await lamp('unknown').isVisible());
+  // The threshold counts only hidden regular sessions, not Bot lights.
+  await page.evaluate(() => {
+    const request = window.orca.plugin.request;
+    window.navigation = [];
+    window.orca.plugin.request = (name, ...args) => {
+      if (name === 'deck.ack' || name === 'deck.open') window.navigation.push(name);
+      return request(name, ...args);
+    };
+  });
+  const bulk = menu.getByText('恢复全部会话', { exact: false });
+  await set({ language: 'zh', search: '', 'unread-only': false });
+  assert.ok(await hidden.isHidden());
+  const hide = async id => {
+    await right(id);
+    await menu.getByText('隐藏至下次活动').click();
+  };
+  await hide('parent');
+  await hidden.click();
+  assert.equal(await bulk.count(), 0);
+  await page.keyboard.press('Escape');
+  await hide('read');
+  await hidden.click();
+  assert.equal(await bulk.count(), 0);
+  await page.keyboard.press('Escape');
+  await hide('unknown');
+  await set({ search: 'absent', 'unread-only': true });
+  await hidden.click();
+  assert.ok(await bulk.isVisible());
+  assert.equal((await menu.boundingBox()).width, 232);
+  await capture('bulk-zh');
+  await page.evaluate(() => {
+    window.fixture.sessions[4].lastMessageAt = Date.now();
+    window.fixtureUpdate('unknown', false);
+  });
+  await hidden.click();
+  assert.equal(await bulk.count(), 0);
+  await page.keyboard.press('Escape');
+  await set({ search: '', 'unread-only': false });
+  await hide('unknown');
+  await set({ language: 'en', search: 'absent', 'unread-only': true });
+  await page.setViewportSize({ width: 228, height: 340 });
+  await hidden.click();
+  assert.ok(await menu.getByText(/Unhide all sessions/).isVisible());
+  assert.ok(await menu.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await capture('bulk-en');
+  const before = await page.evaluate(() => localStorage.getItem('session-deck.controls.v1'));
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => localStorage.getItem('session-deck.controls.v1')), before);
+  assert.deepEqual(await ids(), ['read']);
+  assert.equal(await hidden.textContent(), 'Hidden sessions (1)');
+  await hidden.click();
+  assert.equal(await menu.getByText(/Unhide all sessions/).count(), 0);
+  assert.ok(await menu.getByText(/剪辑助手/).isVisible());
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => localStorage.getItem('session-deck.organization.v1').includes('剪辑助手')), false);
+  assert.deepEqual(await page.evaluate(() => window.navigation), []);
+  await page.reload();
+  await hidden.click();
+  assert.equal(await hidden.textContent(), 'Hidden sessions (1)');
+  assert.ok(await menu.getByText(/Fixture Bot/).isVisible());
+  assert.ok(await lamp('read').isVisible());
+  await menu.getByText(/Restore/).click();
+  assert.ok(await hidden.isHidden());
+  assert.ok(await lamp('parent').isVisible());
+  await set({ language: 'zh', 'unread-only': false, completed: 'all' });
   await page.setViewportSize({ width: 228, height: 330 });
   await page.evaluate(() => {
     const sample = window.fixture.sessions[4];
@@ -218,6 +284,10 @@ module.exports = async function organizationSmoke(browser, url) {
   assert.ok(await menu.evaluate(el => el.scrollTop > 0 && el.scrollWidth <= el.clientWidth));
   await page.keyboard.press('Enter');
   assert.ok(await lamp('long-8').isVisible());
+  await hidden.click();
+  await bulk.click();
+  assert.ok(await hidden.isHidden());
+  assert.ok(await lamp('long-0').isVisible());
   assert.deepEqual(errors, []);
   await page.close();
 };

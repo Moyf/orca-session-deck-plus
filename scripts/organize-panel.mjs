@@ -54,7 +54,7 @@ function createLight(row:`);
   edit('const container = isBot ?', 'const container = pinIds.has(row.id) ? pinDeck : isBot ?');
   edit('    if (row.status === "offline") light.button', `    if (pinIds.has(row.id)) light.button.setAttribute("aria-label", t("Pinned") + " · " + light.button.getAttribute("aria-label"));
     if (row.status === "offline") light.button`);
-  edit('  // Keep lamp identity', '  menu.update(concealed.map(row => labelBotSession(row, botLayout)));\n  // Keep lamp identity');
+  edit('  // Keep lamp identity', '  menu.update(concealed.map(row => labelBotSession(row, botLayout)), splitLights(concealed, botLayout).sessions);\n  // Keep lamp identity');
   edit('  snapshot = value;', `  snapshot = value;
   if (!value.error) prefs.reconcile(value.sessions.filter(row => paired.checked || !row.hostId?.startsWith("runtime:")));`);
   // Preserve related-lamp highlights but never route a curve across the pin divider.
