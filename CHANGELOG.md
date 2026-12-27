@@ -1,5 +1,19 @@
 # 更新日志
 
+## 0.2.15
+
+### 新功能
+
+- 右键会话或 Bot，或按 Shift+F10 置顶。置顶项始终排在搜索和筛选结果之前，取消置顶后立即重新应用筛选。
+- 「隐藏至下次活动」优先于置顶。有新消息或新的智能体活动时自动恢复，也可从底部「已隐藏」手动恢复。恢复后保留置顶。
+- 「仅看未读」移到搜索框右侧。连线不再跨越置顶区，悬停时仍会高亮关联会话。
+
+### English
+
+- Right-click a session or Bot, or press Shift+F10, to pin it above results even when it does not match search or filters. Unpinning reapplies filters immediately.
+- Hide until next activity takes precedence over pins. New messages or agent activity restore hidden sessions automatically. Restore them manually from Hidden sessions in the footer at any time. Pins are preserved.
+- Unread only now sits beside search. Connections highlight related sessions without drawing lines across the pinned section.
+
 ## 0.2.14
 
 ### 修复
