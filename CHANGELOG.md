@@ -1,5 +1,19 @@
 # 更新日志
 
+## 0.2.16
+
+### 新功能
+
+- 「已隐藏」中有至少两条会话时，可点「恢复全部会话」。普通会话、Bot 主聊天、副聊天和已启用的配对 Bot 会话都能一起恢复，仍可逐条恢复。
+- 搜索和「仅看未读」不会缩小恢复范围。恢复后保留置顶、筛选和已读状态，关闭的数据源不受影响。
+- 置顶区移除图钉及占位，右键菜单宽度随中英文文案调整。
+
+### English
+
+- Choose **Unhide all sessions** when the hidden list has two or more entries. It includes regular sessions, Bot home and side chats, and chats from enabled paired Bots. You can still restore a single session.
+- Search and Unread only do not limit which listed sessions are restored. Pins, filters, read state and disabled sources stay unchanged.
+- Pinned lights no longer reserve space for a pin icon. Context menus fit their English or Chinese labels.
+
 ## 0.2.15
 
 ### 新功能
