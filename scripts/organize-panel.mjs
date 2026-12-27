@@ -63,6 +63,9 @@ function createLight(row:`);
   edit('  // Keep lamp identity', '  menu.update(concealed.map(row => labelBotSession(row, botLayout)));\n  // Keep lamp identity');
   edit('  snapshot = value;', `  snapshot = value;
   if (!value.error) prefs.reconcile(value.sessions.filter(row => paired.checked || !row.hostId?.startsWith("runtime:")));`);
+  // Preserve related-lamp highlights but never route a curve across the pin divider.
+  edit('    const a = lights.get(from)?.lamp.getBoundingClientRect();', `    if ((lights.get(from)?.button.parentElement === pinDeck) !== (lights.get(to)?.button.parentElement === pinDeck)) return [];
+    const a = lights.get(from)?.lamp.getBoundingClientRect();`);
   edit('resize.observe(botDeck);', 'resize.observe(botDeck);\nresize.observe(pinDeck);');
   return source;
 }

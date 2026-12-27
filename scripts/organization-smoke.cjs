@@ -99,11 +99,12 @@ module.exports = async function organizationSmoke(browser, url) {
     assert.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= 540, JSON.stringify({ width, layout, language, box, errors }));
     assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
     await page.keyboard.press('Escape');
+    await page.locator('#search').focus();
+    await page.mouse.move(1, 1);
+    assert.equal(await page.locator('#links path').count(), 0);
     if (layout === 'flow' && language === 'en') await capture('pin-en-' + width);
   }
-  await right('read');
-  await page.locator('#session-scroll').dispatchEvent('scroll');
-  assert.ok(await menu.isHidden());
+
   await page.evaluate(() => {
     window.fixture.sessions[0].hostId = 'runtime:paired';
     window.fixtureUpdate('parent', false);
@@ -113,6 +114,68 @@ module.exports = async function organizationSmoke(browser, url) {
   await menu.getByText('Pin', { exact: true }).click();
   await set({ paired: false });
   assert.ok(await lamp('parent').isHidden());
+  await set({ language: 'zh', search: '', paired: true, 'show-names': true });
+  await page.evaluate(() => {
+    const [bot, owner, child, read, empty] = window.fixture.sessions;
+    Object.assign(bot, { hostId: 'local', botName: '剪辑助手', title: '剪辑计划' });
+    Object.assign(owner, { title: '脚本校对' });
+    Object.assign(child, { title: '章节整理' });
+    Object.assign(read, { title: '字幕检查' });
+    Object.assign(empty, { title: '空白会话', status: 'unknown', stateChangedAt: 0 });
+    window.callbacks.forEach(fn => fn(window.fixture));
+  });
+  await set({ search: '匹配不到的关键词' });
+  assert.deepEqual(await ids(), ['read', 'parent']);
+  await set({ search: '' });
+  await right('unread');
+  await menu.getByText('置顶', { exact: true }).click();
+  await page.locator('#search').focus();
+  await page.mouse.move(1, 1);
+  assert.equal(await page.locator('#links path').count(), 1);
+  await set({ 'show-connections': false });
+  assert.equal(await page.locator('#links path').count(), 0);
+  await set({ 'show-connections': true });
+  assert.equal(await page.locator('#links path').count(), 1);
+  await right('unread');
+  await menu.getByText('取消置顶').click();
+  await page.locator('#search').focus();
+  await page.mouse.move(1, 1);
+  assert.ok(await page.locator('#tooltip').isHidden());
+  await capture('zh-pinned');
+  await right('read');
+  await capture('zh-menu');
+  await page.keyboard.press('Escape');
+  await right('unknown');
+  await menu.getByText('隐藏至下次活动').click();
+  await hidden.click();
+  await capture('zh-restore');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.fixtureUpdate('unknown', true));
+  assert.ok(await lamp('unknown').isHidden());
+  await page.evaluate(() => {
+    window.fixture.sessions[4].lastMessageAt = Date.now();
+    window.fixtureUpdate('unknown', true);
+  });
+  assert.ok(await lamp('unknown').isVisible());
+  await page.setViewportSize({ width: 228, height: 330 });
+  await page.evaluate(() => {
+    const sample = window.fixture.sessions[4];
+    for (let i = 0; i < 9; i++) window.fixture.sessions.push({ ...sample, title: '测试会话'.repeat(5) + i,
+      id: 'long-' + i, sessionId: 'long-' + i });
+    window.fixtureUpdate('unknown', false);
+  });
+  await right('read');
+  await page.locator('#session-scroll').evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await menu.waitFor({ state: 'hidden' });
+  for (let i = 0; i < 9; i++) {
+    await right('long-' + i);
+    await menu.getByText('隐藏至下次活动').click();
+  }
+  await hidden.click();
+  await page.keyboard.press('End');
+  assert.ok(await menu.evaluate(el => el.scrollTop > 0 && el.scrollWidth <= el.clientWidth));
+  await page.keyboard.press('Enter');
+  assert.ok(await lamp('long-8').isVisible());
   assert.deepEqual(errors, []);
   await page.close();
 };

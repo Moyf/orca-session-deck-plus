@@ -13,6 +13,10 @@ export function sessionMenu(
   document.body.append(popup);
   let anchor: HTMLElement | null = null;
   let hidden: Session[] = [];
+  const scroller = document.getElementById("session-scroll")!;
+  let scrollTop = 0;
+  let width = 0;
+  let height = 0;
   let signature = "";
 
   function close(focus = false) {
@@ -41,6 +45,9 @@ export function sessionMenu(
   }
   function show(target: HTMLElement, label: string, x: number, y: number) {
     hideTooltip();
+    scrollTop = scroller.scrollTop;
+    width = innerWidth;
+    height = innerHeight;
     anchor = target;
     popup.setAttribute("aria-label", label);
     popup.hidden = false;
@@ -110,10 +117,14 @@ export function sessionMenu(
     if (anchor && !popup.contains(event.target as Node) && !trigger.contains(event.target as Node)) close();
   }, true);
   document.addEventListener("scroll", event => {
+    // A scroll queued before a right-click can arrive after the menu opens.
+    if (event.target === scroller && scroller.scrollTop === scrollTop) return;
     if (anchor && event.target !== popup) close();
   }, true);
   window.addEventListener("blur", () => close());
-  window.addEventListener("resize", () => close());
+  window.addEventListener("resize", () => {
+    if (innerWidth !== width || innerHeight !== height) close();
+  });
   window.addEventListener("storage", event => {
     if (event.key === prefs.key || event.key === null) {
       close();

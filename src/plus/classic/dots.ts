@@ -83,6 +83,7 @@ function drawLinks() {
   const origin = board.getBoundingClientRect();
   const paths = links.flatMap((link) => {
     const { from, to } = link;
+    if ((lights.get(from)?.button.parentElement === pinDeck) !== (lights.get(to)?.button.parentElement === pinDeck)) return [];
     const a = lights.get(from)?.lamp.getBoundingClientRect();
     const b = lights.get(to)?.lamp.getBoundingClientRect();
     if (!a || !b) return [];
