@@ -199,7 +199,7 @@ module.exports = async function organizationSmoke(browser, url) {
     window.fixtureUpdate('unknown', true);
   });
   assert.ok(await lamp('unknown').isVisible());
-  // The threshold counts only hidden regular sessions, not Bot lights.
+  // Count every session from the enabled sources, before display filters.
   await page.evaluate(() => {
     const request = window.orca.plugin.request;
     window.navigation = [];
@@ -219,16 +219,17 @@ module.exports = async function organizationSmoke(browser, url) {
   await hidden.click();
   assert.equal(await bulk.count(), 0);
   await page.keyboard.press('Escape');
-  await hide('read');
+  await hide('owner');
   await hidden.click();
-  assert.equal(await bulk.count(), 0);
-  await page.keyboard.press('Escape');
+  await capture('bots-zh');
+  await bulk.click();
+  assert.ok(await hidden.isHidden());
+  assert.ok(await lamp('parent').isVisible() && await lamp('owner').isVisible());
+
+  await hide('read');
   await hide('unknown');
-  await set({ search: 'absent', 'unread-only': true });
   await hidden.click();
   assert.ok(await bulk.isVisible());
-  assert.equal((await menu.boundingBox()).width, 232);
-  await capture('bulk-zh');
   await page.evaluate(() => {
     window.fixture.sessions[4].lastMessageAt = Date.now();
     window.fixtureUpdate('unknown', false);
@@ -236,8 +237,33 @@ module.exports = async function organizationSmoke(browser, url) {
   await hidden.click();
   assert.equal(await bulk.count(), 0);
   await page.keyboard.press('Escape');
-  await set({ search: '', 'unread-only': false });
   await hide('unknown');
+  await hidden.click();
+  await bulk.click();
+  assert.ok(await hidden.isHidden());
+
+  await page.evaluate(() => {
+    window.fixture.sessions.push({ ...window.fixture.sessions[0], id: 'remote', hostId: 'runtime:remote',
+      runtimeId: 'other', pairingRevision: 2, botName: '远程助手', remoteLabel: 'Studio' });
+    window.fixtureUpdate('remote', false);
+  });
+  await hide('remote');
+  await set({ paired: false });
+  assert.ok(await hidden.isHidden());
+  await hide('parent');
+  await hide('read');
+  await set({ search: 'absent', 'unread-only': true });
+  await hidden.click();
+  assert.ok(await bulk.isVisible());
+  assert.equal((await menu.boundingBox()).width, 232);
+  await capture('bulk-zh');
+  await bulk.click();
+  assert.ok(await hidden.isHidden());
+  assert.deepEqual(await ids(), ['read', 'parent']);
+  await set({ paired: true, search: '', 'unread-only': false });
+  await hidden.waitFor();
+  assert.equal(await hidden.textContent(), '已隐藏 (1)');
+  await hide('read');
   await set({ language: 'en', search: 'absent', 'unread-only': true });
   await page.setViewportSize({ width: 228, height: 340 });
   await hidden.click();
@@ -248,20 +274,16 @@ module.exports = async function organizationSmoke(browser, url) {
   await page.keyboard.press('Home');
   await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(() => localStorage.getItem('session-deck.controls.v1')), before);
-  assert.deepEqual(await ids(), ['read']);
-  assert.equal(await hidden.textContent(), 'Hidden sessions (1)');
-  await hidden.click();
-  assert.equal(await menu.getByText(/Unhide all sessions/).count(), 0);
-  assert.ok(await menu.getByText(/剪辑助手/).isVisible());
-  await page.keyboard.press('Escape');
+  assert.deepEqual(await ids(), ['read', 'parent']);
+  assert.ok(await hidden.isHidden());
+  await set({ search: '', 'unread-only': false });
+  assert.ok(await lamp('remote').isVisible());
   assert.equal(await page.evaluate(() => localStorage.getItem('session-deck.organization.v1').includes('剪辑助手')), false);
   assert.deepEqual(await page.evaluate(() => window.navigation), []);
   await page.reload();
-  await hidden.click();
-  assert.equal(await hidden.textContent(), 'Hidden sessions (1)');
-  assert.ok(await menu.getByText(/Fixture Bot/).isVisible());
-  assert.ok(await lamp('read').isVisible());
-  await menu.getByText(/Restore/).click();
+  await lamp('read').waitFor();
+  assert.deepEqual((await ids()).slice(0, 2), ['read', 'parent']);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('session-deck.organization.v1')).hidden.length), 0);
   assert.ok(await hidden.isHidden());
   assert.ok(await lamp('parent').isVisible());
   await set({ language: 'zh', 'unread-only': false, completed: 'all' });

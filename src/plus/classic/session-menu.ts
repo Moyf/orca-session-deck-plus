@@ -13,7 +13,6 @@ export function sessionMenu(
   document.body.append(popup);
   let anchor: HTMLElement | null = null;
   let hidden: Session[] = [];
-  let regular: Session[] = [];
   const scroller = document.getElementById("session-scroll")!;
   let scrollTop = 0;
   let width = 0;
@@ -89,12 +88,12 @@ export function sessionMenu(
   trigger.addEventListener("click", () => {
     if (anchor === trigger) return close(true);
     close();
-    if (regular.length >= 2) {
+    if (hidden.length >= 2) {
       item(t("Unhide all sessions"), () => {
-        prefs.restoreSessions(regular);
+        prefs.restoreSessions(hidden);
         render();
         (trigger.hidden ? fallback : trigger).focus({ preventScroll: true });
-      }, t("Bot sessions stay hidden"));
+      });
     }
     for (const row of hidden) {
       const shortId = (row.sessionId || row.terminalId || row.paneKey || "").slice(-8);
@@ -141,10 +140,9 @@ export function sessionMenu(
       render();
     }
   });
-  function update(rows: Session[], sessions: Session[]) {
-    regular = sessions;
+  function update(rows: Session[]) {
     hidden = rows;
-    const next = JSON.stringify([t("Pin"), sessions.map(row => row.id), ...rows.map(row => [row.id, title(row), row.workspace, row.remoteLabel])]);
+    const next = JSON.stringify([t("Pin"), ...rows.map(row => [row.id, title(row), row.workspace, row.remoteLabel])]);
     if (anchor && (!anchor.isConnected || next !== signature)) close();
     signature = next;
     trigger.hidden = !rows.length;
