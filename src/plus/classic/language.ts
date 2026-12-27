@@ -8,6 +8,8 @@ const chinese = new Map(Object.entries({
   "Pinned sessions": "置顶会话",
   "Hide until next activity": "隐藏至下次活动",
   "Hidden sessions": "已隐藏",
+  "Unhide all sessions": "恢复全部会话",
+  "Bot sessions stay hidden": "Bot 分组仍保持隐藏",
   "Restore": "恢复",
   "Settings": "设置",
   "Refresh sessions": "刷新会话",

@@ -300,7 +300,7 @@ function render() {
     light.button.remove();
     lights.delete(id);
   }
-  menu.update(concealed.map(row => labelBotSession(row, botLayout)));
+  menu.update(concealed.map(row => labelBotSession(row, botLayout)), splitLights(concealed, botLayout).sessions);
   // Keep lamp identity when sorting, and preserve the default order independently of DOM order.
   const tails = new Map<HTMLElement, HTMLElement>();
   for (const row of rows) {
