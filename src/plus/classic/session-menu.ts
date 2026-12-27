@@ -50,6 +50,7 @@ export function sessionMenu(
     height = innerHeight;
     anchor = target;
     popup.setAttribute("aria-label", label);
+    popup.classList.toggle("context-menu", target !== trigger);
     popup.hidden = false;
     popup.style.left = Math.max(4, Math.min(x, innerWidth - popup.offsetWidth - 4)) + "px";
     const top = target === trigger ? trigger.getBoundingClientRect().top - popup.offsetHeight - 6 : y;

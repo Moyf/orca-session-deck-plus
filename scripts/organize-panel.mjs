@@ -8,13 +8,6 @@ export function organizePanel(name, source, replaceOne) {
   }
   if (name === 'dots.css') return source.replaceAll('#deck, #bot-deck', '#deck, #bot-deck, #pin-deck') + `
 #pin-deck { padding-block: 3px 7px; margin-bottom: 7px; border-bottom: 1px solid var(--orca-border, GrayText); }
-#pin-deck.hide-names .light-button { width: 48px; gap: 4px; }
-#pin-deck.hide-names .light-button[aria-current="true"]::after { left: calc(50% + 8px); }
-#pin-deck .light-button::before {
-  content: ""; flex: none; width: 12px; height: 12px; transform: rotate(32deg);
-  background: var(--orca-primary, light-dark(#3564ae, #94bffd));
-  clip-path: polygon(20% 5%,80% 5%,80% 17%,71% 20%,71% 48%,90% 62%,90% 70%,56% 70%,50% 100%,44% 70%,10% 70%,10% 62%,29% 48%,29% 20%,20% 17%);
-}
 #hidden-sessions { color: var(--orca-foreground, CanvasText); background: var(--orca-accent, ButtonFace); padding: 0 6px; border: 0; border-radius: 5px; }
 #hidden-sessions:hover { text-decoration: underline; }
 #session-actions {
@@ -23,6 +16,7 @@ export function organizePanel(name, source, replaceOne) {
   background: var(--orca-popover, Canvas); color: var(--orca-foreground, CanvasText);
   border: 1px solid var(--orca-border, GrayText); border-radius: 9px; box-shadow: 0 6px 22px #0003;
 }
+#session-actions.context-menu { width: max-content; max-width: calc(100vw - 8px); }
 #session-actions button { display: block; width: 100%; text-align: start; border: 0; background: transparent; padding: 7px 9px; border-radius: 5px; overflow-wrap: anywhere; }
 #session-actions small { display: block; opacity: .72; margin-top: 2px; }
 #session-actions button:is(:hover, :focus-visible) { background: var(--orca-accent, ButtonFace); outline-offset: -2px; }

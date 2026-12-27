@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { join } = require('node:path');
 
 module.exports = async function organizationSmoke(browser, url) {
-  const page = await browser.newPage({ viewport: { width: 252, height: 560 } });
+  const page = await browser.newPage({ viewport: { width: 252, height: 560 }, deviceScaleFactor: 2 });
   page.setDefaultTimeout(4000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -33,6 +33,35 @@ module.exports = async function organizationSmoke(browser, url) {
       return request(name, ...args);
     };
   });
+  // Use a dark, high-density sidebar with only synthetic labels.
+  await page.addStyleTag({ content: `
+    :root { color-scheme: dark; --orca-background:#272822; --orca-foreground:#f8f8f2;
+      --orca-popover:#20211d; --orca-accent:#403f35; --orca-border:#47463c; }
+  ` });
+  await page.setViewportSize({ width: 360, height: 480 });
+  for (const language of ['en', 'zh']) {
+    await set({ language });
+    await right('read');
+    const metrics = await menu.evaluate(node => {
+      const style = getComputedStyle(node);
+      const buttons = [...node.children];
+      const natural = buttons.map(button => {
+        const range = document.createRange();
+        range.selectNodeContents(button);
+        const css = getComputedStyle(button);
+        return range.getBoundingClientRect().width + parseFloat(css.paddingLeft) + parseFloat(css.paddingRight);
+      });
+      const width = node.getBoundingClientRect().width;
+      const ideal = Math.max(...natural) + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
+        + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+      return { width, ideal, heights: buttons.map(b => b.offsetHeight) };
+    });
+    console.log('Context menu', language, metrics);
+    assert.ok(Math.abs(metrics.width - metrics.ideal) < 1);
+    assert.ok(metrics.heights.every(h => h >= 30 && h === metrics.heights[0]));
+    await page.keyboard.press('Escape');
+  }
+  await set({ language: 'en' });
   await right('read');
   await page.keyboard.press('Escape');
   assert.ok(await menu.isHidden());
@@ -40,6 +69,19 @@ module.exports = async function organizationSmoke(browser, url) {
   await page.keyboard.press('Enter');
   await right('owner');
   await menu.getByText('Pin', { exact: true }).click();
+  await page.mouse.move(1, 1);
+  await page.locator('#search').focus();
+  assert.equal(await lamp('read').evaluate(el => getComputedStyle(el, '::before').content), 'none');
+  assert.match(await lamp('read').getAttribute('aria-label'), /^Pinned/);
+  await capture('compact-pins-en');
+  await right('unread');
+  await capture('compact-menu-en');
+  await page.keyboard.press('Escape');
+  await set({ 'show-names': false });
+  assert.equal((await lamp('owner').boundingBox()).width, 32);
+  assert.equal((await lamp('read').boundingBox()).width, 32);
+  await set({ 'show-names': true });
+  await page.setViewportSize({ width: 252, height: 560 });
   await page.evaluate(() => {
     const owner = window.fixture.sessions[1];
     Object.assign(owner, { lastMessageAt: Date.now() - 7200000, botId: 'o', botNeedsYou: false, unread: false });
