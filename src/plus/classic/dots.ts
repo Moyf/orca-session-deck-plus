@@ -1,3 +1,5 @@
+import { organization } from "./organization";
+import { sessionMenu } from "./session-menu";
 import { panelLanguage } from "./language";
 import { tooltipState } from "./tooltip-state";
 import { automaticAvatar, reconcileAvatars } from "./automatic-avatar";
@@ -17,6 +19,8 @@ function element<K extends keyof HTMLElementTagNameMap>(id: string, name: K) {
 const languageSelect = element("language", "select");
 const { t, sync } = panelLanguage(languageSelect, () => (orca as { locale?: string }).locale);
 const deck = element("deck", "div");
+const pinDeck = element("pin-deck", "div");
+const prefs = organization();
 const botDeck = element("bot-deck", "div");
 const botsSection = document.getElementById("bots")!;
 const board = element("board", "main");
@@ -118,6 +122,7 @@ const statusLabel: Record<Session["status"], string> = {
 };
 
 function showTooltip(light: Light) {
+  if (menu.visible()) return;
   activeTooltip = light;
   if (light.row.id !== activeNode) { activeNode = light.row.id; drawLinks(); }
   if (!showTooltipSetting.checked) { tooltip.hidden = true; return; }
@@ -212,6 +217,8 @@ async function open(light: Light) {
   }
 }
 
+const menu = sessionMenu(prefs, t, lightTitle, render, hideTooltip, search);
+
 function createLight(row: Session): Light {
   const button = document.createElement("button");
   button.type = "button";
@@ -229,6 +236,7 @@ function createLight(row: Session): Light {
   button.addEventListener("focus", () => { if (button.matches(":focus-visible")) showTooltip(light); });
   button.addEventListener("blur", () => { if (activeTooltip === light) hideTooltip(); });
   button.addEventListener("click", () => { void open(light); });
+  menu.attach(button, () => light.row);
   return light;
 }
 
@@ -247,6 +255,7 @@ function render() {
     notice.textContent = t(noticeError?.() || "Loading sessions…");
     return;
   }
+  const { pinned, concealed, ordinary } = prefs.partition(snapshot.sessions);
   const filtering = hideInactiveBots.checked && !["all", "hide"].includes(completed.value);
   // Keep the last display until the first active-session lookup settles.
   if (filtering && !currentResolved && !snapshot.error) return;
@@ -260,7 +269,7 @@ function render() {
     lastHiddenBots = null;
   }
   const query = search.value.trim().toLowerCase();
-  const selected = snapshot.sessions
+  const selected = ordinary
     .filter(row => !unreadOnly.checked || row.unread === true)
     .filter(row => !hiddenBots.has(row.id))
     .filter(row => !(hidePausedBots.checked && row.pausedBot && row.botNeedsYou !== true && row.botNeedsYou !== null) && !(hideSleepingWorkers.checked && row.sleepingWorker))
@@ -270,14 +279,18 @@ function render() {
   const now = Date.now();
   const regular = visibleSessions(group.sessions, state.value, completed.value, now);
   const visibleBots = visibleSessions(group.bots, state.value, completed.value, now);
-  const totalVisible = regular.length + visibleBots.length;
+  const favorites = pinned.map(row => labelBotSession(row, botLayout));
+  const pinIds = new Set(favorites.map(row => row.id));
+  const totalVisible = regular.length + visibleBots.length + favorites.length;
   const existingOrder = new Map([...lights.keys()].map((id, index) => [id, index]));
-  const matching = [...visibleBots, ...regular];
+  const matching = [...visibleBots, ...regular, ...favorites];
   // Remember default positions independently of the selected sort.
   for (const row of matching) if (!existingOrder.has(row.id)) existingOrder.set(row.id, existingOrder.size);
-  const rows = [...sortSessions(visibleBots, sort.value, existingOrder), ...sortSessions(regular, sort.value, existingOrder)].slice(0, 150);
-  const botIds = new Set(group.bots.map(row => row.id));
-  botsSection.hidden = !visibleBots.length;
+  const rows = [...favorites, ...sortSessions(visibleBots, sort.value, existingOrder), ...sortSessions(regular, sort.value, existingOrder)].slice(0, Math.max(150, favorites.length));
+  const botIds = new Set([...group.bots, ...splitLights(favorites, botLayout).bots].map(row => row.id));
+  pinDeck.hidden = !favorites.length;
+  pinDeck.classList.toggle("hide-names", !showNames.checked);
+  botsSection.hidden = !rows.some(row => !pinIds.has(row.id) && botIds.has(row.id));
   reconcileAvatars(rows.filter(row => botIds.has(row.id)));
   const ids = new Set(rows.map(row => row.id));
   for (const [id, light] of lights) {
@@ -286,19 +299,21 @@ function render() {
     light.button.remove();
     lights.delete(id);
   }
+  menu.update(concealed.map(row => labelBotSession(row, botLayout)));
   // Keep lamp identity when sorting, and preserve the default order independently of DOM order.
-  const cursors = new Map([[botDeck, botDeck.firstElementChild], [deck, deck.firstElementChild]]);
+  const tails = new Map<HTMLElement, HTMLElement>();
   for (const row of rows) {
     const isBot = botIds.has(row.id);
-    const container = isBot ? botDeck : deck;
+    const container = pinIds.has(row.id) ? pinDeck : isBot ? botDeck : deck;
     let light = lights.get(row.id);
     if (!light) {
       light = createLight(row);
       lights.set(row.id, light);
     }
-    const cursor = cursors.get(container) ?? null;
+    const tail = tails.get(container);
+    const cursor = tail ? tail.nextElementSibling : container.firstElementChild;
     if (light.button !== cursor) container.insertBefore(light.button, cursor);
-    cursors.set(container, light.button.nextElementSibling);
+    tails.set(container, light.button);
     light.button.classList.toggle("bot-light", isBot);
     // Inventory and the local avatar layout arrive independently. Reconcile the
     // image even when this lamp already exists (including late layout/refresh).
@@ -328,6 +343,7 @@ function render() {
     light.button.dataset.unread = row.unread === true ? "true" : row.unread === false ? "false" : "unknown";
     light.button.dataset.id = row.id;
     light.button.setAttribute("aria-label", `${row.remoteLabel ? row.remoteLabel + " · " : ""}${lightTitle(row)} — ${row.botNeedsYou ? t("Needs you") + (row.status === "working" ? " · " + t("Working") : "") : t(statusLabel[row.status])} · ${t(row.unread === true ? "Unread" : row.unread === false ? "Read" : "Unread unknown")}`);
+    if (pinIds.has(row.id)) light.button.setAttribute("aria-label", t("Pinned") + " · " + light.button.getAttribute("aria-label"));
     if (row.status === "offline") light.button.setAttribute("aria-disabled", "true");
     else light.button.removeAttribute("aria-disabled");
   }
@@ -365,6 +381,7 @@ let revision = 0;
 function apply(value: Snapshot) {
   revision++;
   snapshot = value;
+  if (!value.error) prefs.reconcile(value.sessions.filter(row => paired.checked || !row.hostId?.startsWith("runtime:")));
   noticeError = undefined;
   render();
   void readCurrentSession();
@@ -443,6 +460,7 @@ window.addEventListener("resize", hideTooltip);
 const resize = new ResizeObserver(drawLinks);
 resize.observe(board);
 resize.observe(botDeck);
+resize.observe(pinDeck);
 sessionScroll.addEventListener("scroll", hideTooltip, { passive: true });
 window.addEventListener("keydown", event => {
   if (event.key !== "Escape") return;

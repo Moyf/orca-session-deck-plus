@@ -68,6 +68,7 @@
       <p id="offline-alert" role="status" hidden></p>
       <main id="board">
         <svg id="links" aria-hidden="true"></svg>
+        <div id="pin-deck" aria-label="Pinned sessions" role="group" hidden></div>
         <section id="bots" aria-label="Bot sessions" hidden>
           <h2>Bot sessions</h2>
           <div id="bot-deck" aria-label="Bot session lights" role="group"></div>
@@ -80,6 +81,7 @@
     <div id="tooltip" role="tooltip" hidden></div>
     <footer id="inventory" aria-label="Inventory summary" hidden>
       <div class="inventory-overview" role="status">
+        <button type="button" id="hidden-sessions" aria-haspopup="menu" aria-expanded="false" aria-controls="session-actions" hidden></button>
         <span id="inventory-count"></span>
         <span id="inventory-filtered" hidden></span>
       </div>

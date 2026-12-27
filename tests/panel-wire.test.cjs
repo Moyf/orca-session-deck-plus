@@ -134,7 +134,11 @@ test('Plus uses only approved native inventory, distinguishes failed sessions fr
 
   const beforeRevoked = readCount;
   grants.splice(grants.indexOf('agent:read'),1);
-  const denied = (await get()).error;
+  const revoked = await get();
+  assert.deepEqual(revoked.sessions, []);
+  assert.deepEqual(revoked.relations, []);
+  assert.equal(revoked.focusedWorkspaceId, null);
+  const denied = revoked.error;
   assert.match(denied,/needs Orca permission/);
   const guidance = denied + ' / 请在 Orca 中允许 Session Deck Plus 读取工作区和智能体会话。';
   assert.equal(await commands.get('refresh')(), guidance);

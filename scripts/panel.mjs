@@ -1,3 +1,4 @@
+import { organizePanel } from './organize-panel.mjs';
 // Reproduce the Plus presentation from the historical v0.1.3 directory source.
 // No worker, transport, credential file, or historical bundle is imported here.
 import { execFileSync } from 'node:child_process';
@@ -252,7 +253,7 @@ if (mode === '--check') {
     execFileSync('git', ['apply', '--unidiff-zero', '--whitespace=nowarn', fileURLToPath(privateOverlay)], { cwd: staging });
     mkdirSync(fileURLToPath(panel), { recursive: true });
     for (const name of files) {
-      const output = render(name, readFileSync(join(staging, 'src', name), 'utf8'));
+      const output = organizePanel(name, render(name, readFileSync(join(staging, 'src', name), 'utf8')), replaceOne);
       const dest = new URL(name, panel);
       if (mode === '--sync') writeFileSync(dest, output);
       else if (readFileSync(dest, 'utf8') !== output) throw Error('Unexpected edit in classic panel: ' + name);
