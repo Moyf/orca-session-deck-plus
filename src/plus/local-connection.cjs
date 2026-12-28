@@ -51,6 +51,11 @@ function readOwnerSession() {
     try {
       if (fs.readSync(fd, buf, 0, buf.length, 0) !== st.size || !safePath(file)) throw fail();
       const meta = JSON.parse(buf.subarray(0, st.size).toString('utf8'));
+      // A Windows Bun worker launched in the runtime directory must be
+      // talking to the same desktop that spawned it, including on rechecks.
+      if (process.platform === 'win32' && process.versions?.bun &&
+          process.cwd().toLowerCase() === path.dirname(process.execPath).toLowerCase() &&
+          meta.pid !== process.ppid) throw fail();
       const endpoint = endpointFor(meta);
       return { profile, runtimeId: meta.runtimeId, endpoint, authToken: meta.authToken };
     } finally { buf.fill(0); }

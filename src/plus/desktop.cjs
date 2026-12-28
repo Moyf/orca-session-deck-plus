@@ -18,7 +18,7 @@ function desktopResources() {
         process.connected !== true || typeof process.send !== 'function') return null;
     const same = (a, b) => win ? a.toLowerCase() === b.toLowerCase() : a === b;
     const bun = !!process.versions.bun;
-    let resources;
+    let resources, downloadedVersion;
     if (bun) {
       const main = globalThis.Bun?.main;
       if (!['x64', 'arm64'].includes(process.arch) || process.argv[1] !== 'plugin-host-entry' ||
@@ -28,9 +28,11 @@ function desktopResources() {
       if (!physical(resources)) return null;
       const name = win ? 'orca-runtime.exe' : 'orca-runtime';
       const version = path.basename(path.dirname(exe));
-      if (!same(exe, path.join(resources, 'runtime/bun-aot', name)) &&
-          !(/^\d+\.\d+\.\d+$/.test(version) &&
-            same(exe, path.join(profile, 'runtime/bun-aot', version, name)))) return null;
+      if (!same(exe, path.join(resources, 'runtime/bun-aot', name))) {
+        if (!/^\d+\.\d+\.\d+$/.test(version) ||
+            !same(exe, path.join(profile, 'runtime/bun-aot', version, name))) return null;
+        downloadedVersion = version;
+      }
     } else {
       if (win) resources = path.join(path.dirname(exe), 'resources');
       else {
@@ -47,7 +49,6 @@ function desktopResources() {
     const app = path.join(root, win ? 'Orca.exe' : 'MacOS/Orca');
     if (!same(path.basename(resources), win ? 'resources' : 'Resources') ||
         (!win && !root.endsWith('/Orca.app/Contents')) ||
-        (bun && !same(process.cwd(), path.dirname(app))) ||
         (!bun && win && !same(exe, app)) ||
         !file(app) || !physical(archive) || !archiveFs.statSync(archive).isFile() ||
         (archiveFs !== fs && (!archiveFs.lstatSync(archive).isFile() ||
@@ -55,6 +56,14 @@ function desktopResources() {
     const unpacked = path.join(resources, 'app.asar.unpacked');
     const entries = ['plugin-host-entry.js', 'out/main/plugin-host-entry.js'].map(f => path.join(unpacked, f));
     if (!entries.some(entry => (bun || same(entry, process.argv[1])) && fs.existsSync(entry) && file(entry))) return null;
+    if (bun) {
+      // Older hosts use the desktop directory. New Windows hosts spawn in
+      // dirname(program), which alone cannot establish the desktop location.
+      const cwd = process.cwd();
+      if (!same(cwd, path.dirname(app)) &&
+          !(win && same(cwd, path.dirname(exe)) &&
+            require('./windows-desktop.cjs').registeredDesktop(app, downloadedVersion))) return null;
+    }
     return resources;
   } catch { return null; }
 }

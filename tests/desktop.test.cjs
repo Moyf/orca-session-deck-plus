@@ -6,9 +6,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const source = fs.readFileSync(require.resolve('../src/plus/desktop.cjs'), 'utf8');
 
-function host(win, mode) {
+function host(win, mode, install, version = '1.4.320') {
   const paths = win ? path.win32 : path.posix;
-  const root = win ? 'C:\\Apps\\Orca' : '/Applications/Orca.app/Contents';
+  const root = install ?? (win ? 'C:\\Apps\\Orca' : '/Applications/Orca.app/Contents');
   const profile = win ? 'C:\\Profile' : '/profile';
   const resources = paths.join(root, win ? 'resources' : 'Resources');
   const app = paths.join(root, win ? 'Orca.exe' : 'MacOS/Orca');
@@ -16,7 +16,7 @@ function host(win, mode) {
   const runtime = win ? 'orca-runtime.exe' : 'orca-runtime';
   const bun = mode !== 'electron';
   const execPath = !bun ? app : mode === 'bundled' ? paths.join(resources, 'runtime/bun-aot', runtime)
-    : paths.join(profile, 'runtime/bun-aot/1.4.320', runtime);
+    : paths.join(profile, 'runtime/bun-aot', version, runtime);
   const proc = { platform: win ? 'win32' : 'darwin', arch: 'x64', execPath, connected: true,
     send() {}, cwd: () => paths.dirname(app), argv: ['worker', bun ? 'plugin-host-entry' : entry],
     versions: bun ? { bun: '1.4.4' } : { node: '22' },
@@ -138,3 +138,68 @@ for (const win of [true, false]) test('Electron ASAR overlay requires a physical
   h.missing.add(archive);
   assert.equal(h.read(), null);
 });
+
+const windowsSource = fs.readFileSync(require.resolve('../src/plus/windows-desktop.cjs'), 'utf8');
+function runtimeHost(mode, root, version) {
+  const h = host(true, mode, root, version);
+  h.proc.ppid = 71;
+  h.proc.cwd = () => h.paths.dirname(h.proc.execPath);
+  const state = { image: h.app, DisplayName: 'Orca', DisplayVersion: version, DisplayIcon: h.app + ',0' };
+  const kernel = {
+    OpenProcess: (_, inherit, pid) => !inherit && pid === 71 ? 42 : null,
+    QueryFullProcessImageNameW(handle, flags, buf, size) {
+      if (!state.image) return 0;
+      buf.write(state.image, 'utf16le');
+      size[0] = state.image.length;
+      return 1;
+    },
+    CloseHandle: () => 1
+  };
+  const registry = { RegGetValueW(hive, key, name, flags, type, buf, size) {
+    if (hive !== -2147483646n || flags !== 0x20002) return 2;
+    const value = state[name.toString('utf16le').slice(0,-1)];
+    if (!value) return 2;
+    size[0] = buf.write(value + '\0', 'utf16le');
+    return 0;
+  }};
+  const module = { exports: {} };
+  vm.runInNewContext(windowsSource, { module, Buffer, process: h.proc, require: id => {
+    assert.equal(id, 'bun:ffi');
+    return { dlopen: dll => ({ symbols: dll === 'kernel32.dll' ? kernel : registry }) };
+  }});
+  h.deps['./windows-desktop.cjs'] = module.exports;
+  return { ...h, state };
+}
+
+for (const mode of ['bundled', 'download']) {
+  test('Windows runtime cwd validates ' + mode + ' installs across versions and drives', () => {
+    for (const [root, version] of [['D:\\Program Files\\Orca','1.4.321'], ['E:\\工具\\Orca','2.15.7']]) {
+      const h = runtimeHost(mode, root, version);
+      h.state.DisplayIcon = '"' + h.app.toUpperCase() + '",0';
+      assert.equal(h.read(), h.resources);
+      h.state.image = null;
+      assert.equal(h.read(), null);
+    }
+  });
+  test('Windows runtime cwd rejects untrusted ' + mode + ' combinations', () => {
+    for (const change of [
+      h => { h.state.image = 'D:\\Other\\Orca.exe'; },
+      h => { h.state.DisplayIcon = h.app + '.other,0'; },
+      h => { h.state.DisplayName = 'Other'; },
+      h => { h.state.DisplayVersion = 'bad'; },
+      h => { h.proc.ppid = 72; },
+      h => { h.proc.cwd = () => h.profile; },
+      h => { h.proc.env.ORCA_APP_RESOURCES_PATH = 'Z:\\Other\\resources'; },
+      h => { h.links.add(h.proc.execPath); },
+      h => { h.links.add(h.entry); },
+      h => { h.proc.connected = false; },
+      h => { h.proc.argv.push('extra'); },
+      h => { h.deps['./windows-desktop.cjs'] = undefined; },
+      ...(mode === 'download' ? [h => { h.state.DisplayVersion = '1.5.0'; }] : [])
+    ]) {
+      const h = runtimeHost(mode, 'D:\\Orca', '1.5.1');
+      change(h);
+      assert.equal(h.read(), null, String(change));
+    }
+  });
+}

@@ -1,5 +1,17 @@
 # 更新日志
 
+## 0.2.17
+
+### 修复
+
+- 修复 Windows 版 Orca 从 Bun 运行时目录启动插件时，会话列表为空并提示 `local_unavailable` 的问题。支持随应用安装和按版本下载的运行时，保留旧版启动方式。
+- 新启动方式会核对 Windows 安装登记、父进程映像路径和本机运行时所有者。按版本下载的运行时还须与安装版本一致。
+
+### English
+
+- Fixed empty session lists and `local_unavailable` when Orca starts Windows Bun workers in the runtime directory. Both bundled and downloaded runtimes are supported. Older launch layouts still work.
+- The new layout checks the Windows installation record, parent executable and local runtime owner. Downloaded runtimes must also match the installed version.
+
 ## 0.2.16
 
 ### 新功能

@@ -9,7 +9,7 @@ const { endpointFor: resolveEndpoint } = require('../src/plus/local-connection.c
 const endpointFor = meta => resolveEndpoint(meta, "win32");
 const endpoint = '\\\\.\\pipe\\orca-14-abcd';
 const fixture = () => ({ pid:14, runtimeId:'abcd-1234', authToken:'fixture-only', transports:[{kind:'named-pipe', endpoint}] });
-function mock(factory = request => ({ ...request, ok:true, result:{worktrees:[]}, _meta:{runtimeId:'abcd-1234'} }), mac = false) {
+function mock(factory = request => ({ ...request, ok:true, result:{worktrees:[]}, _meta:{runtimeId:'abcd-1234'} }), mac = false, worker = {}) {
   let meta = fixture();
   if (mac) meta.transports = [{kind: "unix", endpoint: "/profile/o-14-abcd.sock"}];
   const calls = [], pipes = [];
@@ -33,7 +33,7 @@ function mock(factory = request => ({ ...request, ok:true, result:{worktrees:[]}
   const deps = {'./desktop.cjs':{desktopResources:()=>'/fixture'},'node:path':mac ? path.posix : path.win32, 'node:fs':io, 'node:net':net, 'node:crypto':{...require('node:crypto'),randomUUID:()=> 'request'},
     './metadata.cjs':{safePath:()=>true,localAbsolute:()=>true}};
   vm.runInNewContext(source, { module, require:m => { if (!deps[m]) throw Error(m); return deps[m]; },
-    Buffer, process:{platform:mac ? "darwin" : "win32",execPath:mac ? "/Applications/Orca.app/Contents/Frameworks/Orca Helper.app/Contents/MacOS/Orca Helper" : 'C:\\Orca\\Orca.exe',getuid:()=>501,env:{ORCA_USER_DATA_PATH:mac ? "/profile" : 'C:\\profile'}},
+    Buffer, process:{...worker, platform:mac ? "darwin" : "win32",execPath:mac ? "/Applications/Orca.app/Contents/Frameworks/Orca Helper.app/Contents/MacOS/Orca Helper" : 'C:\\Orca\\Orca.exe',getuid:()=>501,env:{ORCA_USER_DATA_PATH:mac ? "/profile" : 'C:\\profile'}},
     setTimeout, clearTimeout });
   return { connect:module.exports.connectLocal, calls, pipes, change: next=>{ meta=next; } };
 }
@@ -100,4 +100,13 @@ test('revocation or token rotation while a request is in flight discards its res
     await assert.rejects(c.read('window.focus', {}), {code:'local_unavailable'});
     assert.equal(h.calls.length, 1);
   }
+});
+
+test('Windows Bun runtime cwd binds the pipe owner to the spawning desktop', async () => {
+  const worker = { versions: {bun:'1'}, cwd: () => 'C:\\Orca', ppid: 14 };
+  const h = mock(undefined, false, worker);
+  await h.connect(async () => true);
+  const other = mock(undefined, false, {...worker, ppid:15});
+  await assert.rejects(other.connect(async () => true), {code:'local_unavailable'});
+  assert.deepEqual(other.pipes, []);
 });
