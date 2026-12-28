@@ -1,5 +1,15 @@
 # 更新日志
 
+## 0.2.19
+
+### 修复
+
+- 新建的本机 Bot 对话在发送第一条消息前也能显示头像。点击状态灯即可切到对应标签页。如果无法确认标签页或对话归属，插件会停止跳转。权限不变。
+
+### Fixed
+
+- New local Bot chats show their avatars even before the first message. Click the status light to switch to the matching tab. Navigation stops if the tab or chat ownership cannot be verified. Permissions are unchanged.
+
 ## 0.2.18
 
 ### 修复
