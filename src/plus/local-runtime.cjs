@@ -40,13 +40,38 @@ function markedUnread(agent, pane, marks) {
   const read = marks.acknowledgedAgentsByPaneKey?.[pane];
   return typeof read === 'number' && read > 0 ? read < at : null;
 }
-function annotateBotHome(row, bot, chats, shown) {
+// A local folder may have an open chat tab before Orca publishes a live place.
+// Never infer this from a missing response, a title or a different /clear root.
+function botInstance(home) {
+  // Folder workspaces on older hosts expose the folder record instead of worktreeInstanceId.
+  return home.worktreeInstanceId || (home.repoId && home.createdAt ? JSON.stringify([home.repoId, home.createdAt]) : null);
+}
+function uniqueBotOwner(row, bots, id) {
+  const owners = bots.filter(b => b.hostId === 'local' && `folder:${b.folderWorkspaceId}` === row.workspaceId);
+  return !!id && owners.length === 1 && owners[0].id === id && owners[0].name === row.botName &&
+    bots.filter(b => b.id === id).length === 1;
+}
+function exactBotTab(row, snapshot) {
+  if (!row.tabId || !row.sessionId || snapshot?.worktree !== row.workspaceId) return false;
+  const matches = snapshot.tabs.filter(t => t.type === 'agent-session' && t.sessionId === row.sessionId);
+  const tab = matches[0];
+  return matches.length === 1 && tab.id === row.tabId && !!tab.leafId &&
+    row.paneKey === `structured-agent-session-${row.sessionId}:${tab.leafId}` &&
+    snapshot.tabs.filter(t => t.id === tab.id || t.leafId === tab.leafId).length === 1;
+}
+function botLocation(row, shown, snapshot) {
+  if (shown.kind !== 'chat' || !shown.orcaSessionId || !Array.isArray(shown.places)) return false;
+  if (!shown.places.length) return row.tabOnly === true && row.hostId === 'local' && !!row.runtimeId && !!row.workspaceInstance &&
+    bare(shown.orcaSessionId) === row.sessionId && exactBotTab(row, snapshot);
+  const [place] = shown.places;
+  return shown.places.length === 1 && place.hostId === 'local' &&
+    place.worktreeId === row.workspaceId && place.paneKey === row.paneKey;
+}
+function annotateBotHome(row, bot, chats, shown, snapshot) {
   if (!row.botHome || row.hostId !== 'local' || !row.sessionId || !row.paneKey ||
       bot.hostId !== 'local' || `folder:${bot.folderWorkspaceId}` !== row.workspaceId ||
       !bot.name || bot.name !== row.botName || chats.bot !== bot.name || !Array.isArray(chats.chats) ||
-      shown.kind !== 'chat' || !shown.orcaSessionId || shown.places?.length !== 1 ||
-      shown.places[0].hostId !== 'local' || shown.places[0].worktreeId !== row.workspaceId ||
-      shown.places[0].paneKey !== row.paneKey) return row;
+      !botLocation(row, shown, snapshot)) return row;
   const homes = chats.chats.filter(chat => chat.home === true && chat.closed === false);
   const exact = chats.chats.filter(chat => bare(chat.id) === bare(shown.orcaSessionId));
   if (!bot.id || exact.length !== 1 || exact[0].closed !== false) return row;
@@ -290,7 +315,16 @@ function createLocalRuntime(connect, timing = {}) {
           if (shown.kind === 'terminal' && bare(shown.orcaSessionId) === row.sessionId && shown.places?.length === 1 &&
               shown.places[0].hostId === 'local' && shown.places[0].worktreeId === row.workspaceId && shown.places[0].paneKey === row.paneKey)
             return resolveTerminal({ ...row, terminalPane: true, terminalSurface: '[null,null,null]' });
-          const verified = annotateBotHome(row, bot, chats, shown);
+          let snapshot;
+          if (row.tabOnly && shown.places?.length === 0) {
+            const homes = inventory.worktrees.filter(w => w.worktreeId === row.workspaceId);
+            const views = tabs.snapshots.filter(s => s.worktree === row.workspaceId);
+            if (inventory.truncated || homes.length !== 1 || views.length !== 1 ||
+                !uniqueBotOwner(row, roster.bots, bot.id)) return row;
+            row = { ...row, workspaceInstance: botInstance(homes[0]) };
+            snapshot = views[0];
+          }
+          const verified = annotateBotHome(row, bot, chats, shown, snapshot);
           // On /clear, worktree.ps can still contain the predecessor. agent.show
           // resolves the root to its running pane; only discard the old row if
           // that exact successor is independently proven by the roster as well.
@@ -392,19 +426,20 @@ function createLocalRuntime(connect, timing = {}) {
         return { ok: false, exact: false, message: 'Chat pane changed or became ambiguous; refresh before retrying.' };
       if (restoreChat && !ordinary.check(row, homes[0])) return failure('This saved chat is no longer available in this workspace.');
       const home = homes[0];
-      if (row.workspaceInstance && row.workspaceInstance !== home.worktreeInstanceId)
+      if (row.workspaceInstance && row.workspaceInstance !== (row.botHome && row.tabOnly ? botInstance(home) : home.worktreeInstanceId))
         return failure('Workspace was replaced. Refresh before retrying.');
       const folder = row.workspaceId.startsWith('folder:');
       const target = !folder && home.identity?.key ? `identity:${home.identity.key}` : selector(row.workspaceId);
       if (home.identity?.key && !folder && matchingWorkspaces(inv, target).length !== 1)
         return failure('Workspace identity is ambiguous. Refresh before retrying.');
       const before = await read('session.tabs.list', { worktree: target });
+      let botProof = null;
       let selectedTabId = row.tabId;
       const candidates = snapshot => snapshot.tabs.filter(tab => tab.type === 'agent-session' && tab.sessionId === row.sessionId);
       const absent = snapshot => snapshot.worktree === row.workspaceId && candidates(snapshot).length === 0;
       const exactTab = snapshot => {
         const found = candidates(snapshot);
-        return snapshot.worktree === row.workspaceId && found.length === 1 && found[0].id === selectedTabId &&
+        return (!botProof?.empty || exactBotTab(row, snapshot)) && snapshot.worktree === row.workspaceId && found.length === 1 && found[0].id === selectedTabId &&
           snapshot.tabs.filter(t => t.id === selectedTabId).length === 1 &&
           (!found[0].agent || !row.ordinaryTarget || found[0].agent === row.provider);
       };
@@ -413,6 +448,7 @@ function createLocalRuntime(connect, timing = {}) {
         const w = matches[0];
         return !ps.truncated && matches.length === 1 && w.hostId === 'local' &&
           w.identity?.key === home.identity?.key && w.worktreeInstanceId === home.worktreeInstanceId &&
+          (!botProof?.empty || botInstance(w) === row.workspaceInstance) &&
           w.botHome === home.botHome && w.bot === home.bot &&
           (row.tabOnly || w.agents?.filter(agent => agent.paneKey === row.paneKey).length === 1);
       };
@@ -455,15 +491,14 @@ function createLocalRuntime(connect, timing = {}) {
       };
       const matches = restore ? absent(before) : exactTab(before);
       if (!matches || cancelled()) return failure('Exact chat tab is missing or navigation was cancelled.');
-      let botProof = null;
       if (row.botHome) {
         const roster = await read('bots.list');
         const bots = roster.bots.filter(bot => bot.hostId === 'local' &&
           `folder:${bot.folderWorkspaceId}` === row.workspaceId && bot.name === homes[0].bot);
         const shown = await read('agent.show', { id: `orca_session_id:${row.sessionId}` });
         if (bots.length !== 1 || roster.bots.filter(bot => bot.id === bots[0].id).length !== 1 ||
-            shown.kind !== 'chat' || shown.places?.length !== 1 || shown.places[0].paneKey !== row.paneKey ||
-            shown.places[0].hostId !== 'local' || shown.places[0].worktreeId !== row.workspaceId)
+            !botLocation(row, shown, before) ||
+            (!shown.places.length && (!home.botHome || !row.botTargetKey || !uniqueBotOwner(row, roster.bots, bots[0].id))))
           return { ok: false, exact: false, message: 'Bot ownership/current chat identity could not be verified.' };
         const chats = await read('bots.chats', { botId: bots[0].id });
         if (chats.bot !== bots[0].name || chats.chats.filter(chat => bare(chat.id) === bare(shown.orcaSessionId)).length !== 1 ||
@@ -471,8 +506,19 @@ function createLocalRuntime(connect, timing = {}) {
           return { ok: false, exact: false, message: 'Bot chat root is missing, closed or ambiguous.' };
         if (row.botTargetKey && row.botTargetKey !== JSON.stringify([bots[0].id, bare(shown.orcaSessionId)]))
           return failure('Bot or chat identity changed since this row was listed; refresh before retrying.');
-        botProof = { id: bots[0].id, name: bots[0].name, root: bare(shown.orcaSessionId) };
+        botProof = { id: bots[0].id, name: bots[0].name, root: bare(shown.orcaSessionId), empty: !shown.places.length };
       }
+      // A workspace switch can outlive the tab, ownership or the first turn.
+      const confirmEmptyBot = async (snapshot, ps, shown) => {
+        const w = ps.worktrees.find(w => w.worktreeId === row.workspaceId);
+        if (!w || !w.botHome || botInstance(w) !== row.workspaceInstance || !exactBotTab(row, snapshot) ||
+            !botLocation(row, shown, snapshot) || bare(shown.orcaSessionId) !== botProof.root) return false;
+        const roster = await read('bots.list');
+        if (!uniqueBotOwner(row, roster.bots, botProof.id)) return false;
+        const chats = await read('bots.chats', { botId: botProof.id });
+        const roots = chats.chats.filter(chat => bare(chat.id) === botProof.root);
+        return chats.bot === botProof.name && roots.length === 1 && roots[0].closed === false;
+      };
       if (timing.focused) {
         route = await prepareWindow({ read, row, before, cancelled, pause: () => pause(signal) });
         if (!route || cancelled()) return failure('Cannot verify the owning Orca window. Refresh before retrying.');
@@ -517,6 +563,10 @@ function createLocalRuntime(connect, timing = {}) {
       if (cancelled()) return cancelledResult();
       // Revalidate after the asynchronous workspace switch. Preserve a newer tab
       // pick instead of overwriting it with the old panel click.
+      if (botProof?.empty && !await confirmEmptyBot(before, inv,
+          await read('agent.show', { id: `orca_session_id:${row.sessionId}` })))
+        return failure('Bot identity changed before activation.');
+      if (cancelled()) return cancelledResult();
       const readyTabs = await read('session.tabs.list', { worktree: target }, 3000);
       if (cancelled()) return cancelledResult();
       if (!(restore ? absent(readyTabs) : exactTab(readyTabs))) return failure('Exact chat tab changed before activation; refresh before retrying.');
@@ -580,8 +630,8 @@ function createLocalRuntime(connect, timing = {}) {
       if (confirmed < 2) return failure('Tab activation was requested once, but stable active tab/workspace readback did not confirm it.');
       if (botProof) {
         const shown = await read('agent.show', { id: `orca_session_id:${row.sessionId}` });
-        if (bare(shown.orcaSessionId) !== botProof.root || shown.kind !== 'chat' || shown.places?.length !== 1 ||
-            shown.places[0].paneKey !== row.paneKey || shown.places[0].worktreeId !== row.workspaceId || shown.places[0].hostId !== 'local')
+        if (bare(shown.orcaSessionId) !== botProof.root || !botLocation(row, shown, lastTabs) ||
+            (botProof.empty ? !await confirmEmptyBot(lastTabs, lastWorkspace, shown) : !shown.places.length))
           return { ok: false, exact: false, message: 'Bot identity changed after activation; success cannot be confirmed.' };
         if (cancelled()) return cancelledResult();
         const finalTabs = await read('session.tabs.list', { worktree: target }, 3000);

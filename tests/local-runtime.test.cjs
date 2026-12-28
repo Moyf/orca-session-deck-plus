@@ -138,6 +138,7 @@ test('same-workspace exact tab action still activates once and verifies active t
   const result = await runtime.open(row, undefined, row.stateChangedAt);
   assert.equal(result.exact, true);
   assert.equal(active, 'target');
+  assert.equal(calls.some(method => method.startsWith('bots.') || method === 'agent.show'), false);
   assert.equal(calls.filter(method => method === 'session.tabs.activate').length, 1);
   assert.equal(calls.includes('worktree.activate'), false);
   assert.equal(calls.filter(method => method === 'agentActivity.setRead').length, 1);
@@ -467,4 +468,68 @@ test('PNG projection rejects path/URL, invalid signature/base64 and oversize dim
   data.writeUInt32BE(65535,16);
   data.writeUInt32BE(65535,20);
   assert.equal(pngSource(data.toString('base64')),null);
+});
+
+test('empty local Bot chats require an exact tab, folder generation and open root throughout navigation', async t => {
+  for (const mode of ['empty', 'navigate', 'ordinary-live', 'folder', 'live', 'missing', 'closed', 'duplicate-root', 'duplicate-owner', 'duplicate-leaf',
+    'duplicate-tab', 'duplicate-session', 'wrong-root', 'no-instance', 'runtime', 'replaced', 'leaf-race', 'closed-race',
+    'wrong-place', 'clear', 'lost-owner', 'late-close', 'late-leaf', 'late-instance']) await t.test(mode, async () => {
+    const bot = { id: 'bot', hostId: 'local', folderWorkspaceId: 'demo', name: 'Fixture', avatar: 'upload:one', avatarRevision: 1 };
+    const home = { ...workspace, agents: [], botHome: true, bot: bot.name, worktreeInstanceId: 'first' };
+    if (mode === 'folder') Object.assign(home, { worktreeInstanceId: undefined, repoId: 'folder-record', createdAt: 10 });
+    if (mode === 'no-instance') delete home.worktreeInstanceId;
+    let opened = 0, shows = 0, listed = false, samples = 0, clock = 1;
+    const snapshot = () => {
+      if (opened) samples++;
+      const changed = (mode === 'leaf-race' && shows >= 2) || (mode === 'late-leaf' && samples >= 3);
+      const tab = { type: 'agent-session', id: 'target', sessionId: 'current', leafId: changed ? 'moved' : 'leaf' };
+      const rows = [tab];
+      if (mode === 'duplicate-leaf') rows.push({ ...tab, id: 'other', sessionId: 'other' });
+      if (mode === 'duplicate-tab') rows.push({ ...tab, leafId: 'other', sessionId: 'other' });
+      if (mode === 'duplicate-session') rows.push({ ...tab, id: 'other', leafId: 'other' });
+      return { worktree: home.worktreeId, tabs: rows, activeTabId: opened ? tab.id : 'before' };
+    };
+    const runtime = createLocalRuntime(async () => ({
+      metadata: { runtimeId: listed && mode === 'runtime' ? 'replacement' : 'runtime' },
+      read: async (method, params) => {
+        const race = shows >= 3;
+        switch (method) {
+          case 'worktree.ps':
+            if ((listed && mode === 'replaced') || (opened && mode === 'late-instance')) home.worktreeInstanceId = 'second';
+            return { worktrees: [home], truncated: false };
+          case 'session.tabs.listAll': return { snapshots: [snapshot()] };
+          case 'session.tabs.list': return snapshot();
+          case 'bots.list': return { bots: mode === 'duplicate-owner' ? [bot, { ...bot, id: 'two', name: 'Other' }] :
+            opened && mode === 'lost-owner' ? [] : [bot] };
+          case 'bots.chats': {
+            const closed = mode === 'closed' || (mode === 'closed-race' && race) || (mode === 'late-close' && !!opened);
+            const chat = { id: 'current', closed, home: false };
+            return { bot: bot.name, chats: mode === 'duplicate-root' ? [chat, chat] : [chat] };
+          }
+          case 'agent.show': {
+            shows++;
+            const place = { hostId: 'local', worktreeId: home.worktreeId, paneKey: mode === 'wrong-place' ? 'other' : pane };
+            return { kind: 'chat', orcaSessionId: mode === 'wrong-root' || (mode === 'clear' && opened) ? 'old' : 'current',
+              places: mode === 'missing' ? null : (mode === 'ordinary-live' || shows >= 3 && ['live', 'wrong-place'].includes(mode)) ? [place] : [] };
+          }
+          case 'bots.avatar.read': return { png: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=' };
+          case 'bots.chats.open':
+            opened++;
+            assert.deepEqual(params, { bot: bot.id, chatId: 'current', focus: true });
+            return { focused: true, bot: bot.name, chatId: 'current', sessionId: 'current' };
+          case 'agentActivity.orchestration': case 'agentActivity.marks': return {};
+          default: assert.fail(method);
+        }
+      }
+    }), { now: () => clock, pause: async () => { clock += 1000; } });
+    const row = (await runtime.inventory()).sessions[0];
+    listed = true;
+    if (mode === 'duplicate-session') return assert.equal(row, undefined);
+    const invalid = ['missing', 'closed', 'duplicate-root', 'duplicate-owner', 'duplicate-leaf', 'duplicate-tab', 'wrong-root', 'no-instance'].includes(mode);
+    if (mode !== 'navigate') assert.equal(!!row.botAvatarKey, !invalid);
+    if (mode === 'empty') assert.match(await runtime.avatar(row), /^data:image\/png;base64,/);
+    const result = await runtime.open(row);
+    assert.equal(result.exact, ['empty', 'navigate', 'ordinary-live', 'folder', 'live'].includes(mode), result.message);
+    assert.equal(opened, ['empty', 'navigate', 'ordinary-live', 'folder', 'live', 'clear', 'lost-owner', 'late-close', 'late-leaf', 'late-instance'].includes(mode) ? 1 : 0);
+  });
 });

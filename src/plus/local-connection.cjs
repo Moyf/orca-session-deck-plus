@@ -128,7 +128,7 @@ async function connectLocal(authorize) {
       if (method === 'agent.show') return {
         kind: result?.kind, orcaSessionId: result?.orcaSessionId,
         places: Array.isArray(result?.places) ? result.places.map(({hostId, worktreeId, paneKey}) =>
-          ({hostId, worktreeId, paneKey})) : []
+          ({hostId, worktreeId, paneKey})) : null
       };
       return result;
     }
