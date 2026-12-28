@@ -18,7 +18,7 @@
 需要 Windows 或 macOS 桌面版 Orca **1.4.297+**。打开 Orca，在终端运行：
 
 ```sh
-orca plugin install Moyf/orca-session-deck-plus@v0.2.17
+orca plugin install Moyf/orca-session-deck-plus@v0.2.18
 ```
 
 按 Orca 提示审核权限并启用插件，再打开右侧栏的 **Session Deck Plus**。列表太短？在 **Filters → Time range** 选 **All**。想关掉悬浮提示？在 **Display** 关闭 **Show tooltip**。
@@ -27,6 +27,7 @@ Plus 延续经典 Session Deck 界面，仅供手动安装，不上 Orca 插件�
 
 ## 版本简史
 
+- [v0.2.18](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.18)：状态栏跟随面板语言，工作中、等待中、失败和离线均只显示一种语言。
 - [v0.2.17](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.17)：修复 Windows 版 Orca 从 Bun 运行时目录启动插件后，会话列表为空并提示 `local_unavailable` 的问题。
 - [v0.2.16](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.16)：支持一次恢复所有已隐藏的会话，包括 Bot 会话。置顶区移除图钉，右键菜单随文案宽度调整。
 - [v0.2.15](https://github.com/Moyf/orca-session-deck-plus/releases/tag/v0.2.15)：置顶会话可绕过搜索和筛选，临时隐藏的会话在下次活动时自动恢复，也可手动恢复。「仅看未读」移到搜索框右侧。

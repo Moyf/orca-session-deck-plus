@@ -106,24 +106,31 @@ change('    orca.panels.handle("deck.get", ({ refresh: force }) =>',
     });
     orca.panels.handle("deck.get", ({ refresh: force }) =>`);
 change('      disposed = true;', '      disposed = true;\n      adapter.setPaired?.(false, scheduleRefresh);');
-// Worker API v1 has no frame locale. Keep host-owned surfaces bilingual.
-// Preserve the panel's single-language snapshot and its sanitized error code.
-source += `
-function hostRefreshError(error: string): string {
-  const detail = error.includes("needs Orca permission")
-    ? "请在 Orca 中允许 Session Deck Plus 读取工作区和智能体会话。"
-    : "无法获取完整的本机 Orca 会话数据，请重新打开面板或刷新重试。";
-  return error + " / " + detail;
-}
-`;
-change('tooltip: snapshot.error ??', 'tooltip: snapshot.error ? hostRefreshError(snapshot.error) :');
-change('value.error || "Session Deck refreshed.', 'value.error ? hostRefreshError(value.error) : "Session Deck refreshed.');
-change('Sessions ${c.working} working', 'Sessions 会话 ${c.working} working/工作中');
-change('${c.waiting} waiting', '${c.waiting} waiting/等待中');
-change('${c.error === 1 ? "" : "s"}', '${c.error === 1 ? "" : "s"}/失败');
-change('Session Deck Plus offline', 'Session Deck Plus offline / 离线');
-change('Session Deck refreshed.', 'Session Deck refreshed. / 会话已刷新。');
-change('failed sessions are not plugin errors.', 'failed sessions are not plugin errors. / 工作中、等待中和失败的会话数，失败不代表插件出错。');
+// Worker API v1 has no frame locale. Remember the last resolved panel language
+// for background refreshes while the sidebar is closed.
+change('    async function updateStatusBar() {', `    const store = orca.grantedCapabilities.includes("storage:own") ? orca.storage : undefined;
+    const languageKey = "status-language";
+    let lang: "zh" | "en" | undefined;
+    orca.panels.handle("deck.language", ({ language }) => serial(async () => {
+      if (!disposed && (language === "zh" || language === "en") && language !== lang) {
+        lang = language;
+        await store?.set(languageKey, language).catch(() => undefined);
+        if (snapshot.checkedAt) await updateStatusBar();
+      }
+      return null;
+    }));
+    async function updateStatusBar() {
+      if (!lang) lang = (await store?.get(languageKey).catch(() => undefined)) === "zh" ? "zh" : "en";
+      const zh = lang === "zh";`);
+change('import type { OrcaWorkerApi }', 'import { translate } from "./classic/language";\nimport type { OrcaWorkerApi }');
+change('            ? "Session Deck Plus offline"', `            ? (zh ? "Session Deck Plus 离线" : "Session Deck Plus offline")
+            : zh
+              ? \`\${c.working} 个会话工作中\${c.waiting ? \` · \${c.waiting} 个等待中\` : ""}\${c.error ? \` · \${c.error} 个失败\` : ""}\``);
+change('            : `Sessions ${c.working}', '              : `Sessions ${c.working}');
+change('tooltip: snapshot.error ??', `tooltip: snapshot.error ? translate(snapshot.error, lang)
+            : zh ? "Session Deck Plus — 工作中、等待中和失败的会话数，失败不代表插件出错。"
+            :`);
+change('value.error || "Session Deck refreshed."', 'value.error ? translate(value.error, lang ?? "en") : lang === "zh" ? "会话已刷新。" : "Session Deck refreshed."');
 // Permission revocation invalidates even offline rows, including pinned and hidden ones.
 change('          warnings: [],\n          error: deckErrorCode(error) === "capability_denied"',
   '          ...(deckErrorCode(error) === "capability_denied" ? { sessions: [], relations: [], focusedWorkspaceId: null, coverage: undefined, offlineDevices: [] } : {}),\n          warnings: [],\n          error: deckErrorCode(error) === "capability_denied"');

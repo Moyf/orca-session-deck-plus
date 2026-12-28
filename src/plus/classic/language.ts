@@ -192,8 +192,15 @@ export function panelLanguage(select: HTMLSelectElement, locale: () => string | 
         bindings.push(() => { node.nodeValue = value.replace(value.trim(), t(value.trim())); });
     }
   }
+  let reported = "";
   function sync() {
     const next = language(select.value, locale());
+    if (next !== reported) {
+      reported = next;
+      void orca.plugin.request("deck.language", { language: next }).catch(() => {
+        if (reported === next) reported = ""; // Retry on the next locale check.
+      });
+    }
     if (next === lang) return false;
     lang = next;
     document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";

@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "session-deck-plus",
   "name": "Session Deck Plus",
-  "version": "0.2.17",
+  "version": "0.2.18",
   "description": "Full classic Session Deck for manual installation. Windows and macOS desktop enhancement; not an Orca catalog release. / 适用于 Windows 和 macOS 的经典会话面板，需手动安装。",
   "repository": "https://github.com/Moyf/orca-session-deck-plus",
   "engines": {
@@ -35,10 +35,10 @@
     "statusBarItems": [
       {
         "id": "sessions",
-        "text": "Sessions … / 会话 …",
+        "text": "…",
         "icon": "activity",
         "command": "toggle-sidebar",
-        "tooltip": "Session Deck Plus — toggle the right sidebar / 切换右侧栏"
+        "tooltip": "Session Deck Plus"
       }
     ],
     "events": [

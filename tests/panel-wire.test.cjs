@@ -93,7 +93,7 @@ test('Plus uses only approved native inventory, distinguishes failed sessions fr
   const get = () => handlers.get('deck.get')({refresh:true});
   const healthy = await get();
   assert.equal(healthy.error,null);
-  assert.equal(statuses.at(-1).text,'Sessions 会话 1 working/工作中 · 1 fail/失败');
+  assert.equal(statuses.at(-1).text,'Sessions 1 working · 1 fail');
   assert.equal(statuses.at(-1).tone,'accent');
 
   const signal = new AbortController().signal;
@@ -118,13 +118,17 @@ test('Plus uses only approved native inventory, distinguishes failed sessions fr
   assert.match(offline.error,/Full local Orca session data unavailable \(local_unavailable\)/);
   assert.ok(!offline.error.includes('private error detail'));
   assert.ok(offline.sessions.every(row=>row.status==='offline'));
-  assert.equal(statuses.at(-1).text,'Session Deck Plus offline / 离线');
+  assert.equal(statuses.at(-1).text,'Session Deck Plus offline');
   assert.equal(statuses.at(-1).tone,'danger');
   const failure = await commands.get('refresh')();
-  assert.equal(failure, offline.error + ' / 无法获取完整的本机 Orca 会话数据，请重新打开面板或刷新重试。');
+  assert.equal(failure, offline.error);
   assert.equal(statuses.at(-1).tooltip, failure);
   assert.doesNotMatch(offline.error, /无法获取/);
   assert.equal(statuses.at(-1).visible,false);
+  await handlers.get('deck.language')({language:'zh'});
+  assert.equal(statuses.at(-1).text,'Session Deck Plus 离线');
+  assert.match(statuses.at(-1).tooltip,/本机 Orca 会话数据不完整（local_unavailable）/);
+  await handlers.get('deck.language')({language:'en'});
   const click = await handlers.get('deck.open')({id:healthy.sessions[0].id},{signal:new AbortController().signal});
   assert.equal(click.ok,false);
   assert.equal(opened,0);
@@ -140,7 +144,7 @@ test('Plus uses only approved native inventory, distinguishes failed sessions fr
   assert.equal(revoked.focusedWorkspaceId, null);
   const denied = revoked.error;
   assert.match(denied,/needs Orca permission/);
-  const guidance = denied + ' / 请在 Orca 中允许 Session Deck Plus 读取工作区和智能体会话。';
+  const guidance = denied;
   assert.equal(await commands.get('refresh')(), guidance);
   assert.equal(statuses.at(-1).tooltip, guidance);
   assert.equal(readCount,beforeRevoked);
@@ -161,10 +165,19 @@ test('worker status counts native attention once, preserves working, and keeps f
   t.after(worker.deactivate);
   const refresh = () => handlers.get('deck.get')({refresh:true});
   assert.equal((await refresh()).sessions[0].botNeedsYou,true);
-  assert.equal(status.at(-1).text,'Sessions 会话 1 working/工作中 · 2 waiting/等待中 · 1 fail/失败');
+  assert.equal(status.at(-1).text,'Sessions 1 working · 2 waiting · 1 fail');
   assert.equal(status.at(-1).tone,'warning');
+  const language = language => handlers.get('deck.language')({language});
+  await language('zh');
+  assert.equal(status.at(-1).text,'1 个会话工作中 · 2 个等待中 · 1 个失败');
+  assert.doesNotMatch(status.at(-1).tooltip,/counts/);
+  rows = [{id:'1',status:'working'},{id:'2',status:'working'}];
+  await refresh();
+  assert.equal(status.at(-1).text,'2 个会话工作中');
+  await language('en');
+  assert.equal(status.at(-1).text,'Sessions 2 working');
   rows = [{id:'3',status:'error',botNeedsYou:null}];
-  await refresh(); assert.equal(status.at(-1).text,'Sessions 会话 0 working/工作中 · 1 fail/失败'); assert.equal(status.at(-1).tone,'neutral');
+  await refresh(); assert.equal(status.at(-1).text,'Sessions 0 working · 1 fail'); assert.equal(status.at(-1).tone,'neutral');
 });
 
 test('missing Host APIs, malformed focus results and revoked grants never report exact selection', async t => {

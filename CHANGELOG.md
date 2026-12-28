@@ -1,5 +1,15 @@
 # 更新日志
 
+## 0.2.18
+
+### 修复
+
+- 状态栏跟随面板的语言设置，工作中、等待中、失败、离线和悬浮提示不再同时显示中英文。关闭侧栏后继续使用上次同步的语言。
+
+### Fixed
+
+- Session counts, offline status and tooltips follow the panel language and retain it while the sidebar is closed.
+
 ## 0.2.17
 
 ### 修复
