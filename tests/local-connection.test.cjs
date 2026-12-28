@@ -110,3 +110,13 @@ test('Windows Bun runtime cwd binds the pipe owner to the spawning desktop', asy
   await assert.rejects(other.connect(async () => true), {code:'local_unavailable'});
   assert.deepEqual(other.pipes, []);
 });
+
+test('only an explicit empty places array can identify a chat without a live pane', async () => {
+  for (const places of [undefined, null, {}, 'invalid', []]) {
+    const h = mock(() => ({ id: 'request', ok: true, _meta: { runtimeId: 'abcd-1234' },
+      result: { kind: 'chat', orcaSessionId: 'test', places } }));
+    const proof = await (await h.connect(async () => true)).read('agent.show', { id: 'orca_session_id:test' });
+    if (Array.isArray(places)) assert.deepEqual(Array.from(proof.places), []);
+    else assert.equal(proof.places, null);
+  }
+});
