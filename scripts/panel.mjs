@@ -25,6 +25,7 @@ function render(name, source) {
     source = replaceOne(source, '<body>', '<body hidden>');
     source = replaceOne(source, 'role="status">Loading sessions…</p>', 'role="status"></p>');
     source = replaceOne(source, 'Hide inactive worker workspaces', 'Hide inactive workers');
+    source = replaceOne(source, '<option value="today">', '<option value="1080">18 hours</option><option value="today">');
     const display = '        <fieldset class="settings-group">\n          <legend>Display</legend>';
     source = replaceOne(source, display,
       '        <label class="language-row">Language <select id="language"><option value="auto">Follow Orca</option><option value="en">English</option><option value="zh">简体中文</option></select></label>\n' + display);
@@ -68,13 +69,13 @@ function render(name, source) {
     const start = source.indexOf('export const DEFAULT_CONTROLS = ');
     const end = source.indexOf('const titleOrder = ', start);
     if (start < 0 || end < 0) throw Error('Classic settings source drift.');
-    return source.slice(0, start) + 'export { DEFAULT_CONTROLS, readControls } from "../../filter-settings";\n' + source.slice(end);
+    return source.slice(0, start) + 'export { DEFAULT_CONTROLS, readControls } from "./filter-settings";\n' + source.slice(end);
   }
   if (name === 'inactive-bots.ts') {
     source = replaceOne(source, 'groups.set(row.botId, [...(groups.get(row.botId) || []), row]);',
       '{ const key = JSON.stringify([row.hostId, row.botId]); groups.set(key, [...(groups.get(key) || []), row]); }');
     source = replaceOne(source, 'bots.some(bot => bot.workspaceId === row.workspaceId)', 'bots.some(bot => bot.hostId === row.hostId && bot.workspaceId === row.workspaceId)');
-    source = 'import { timeRangeStart } from "../../filter-settings";\n' + source;
+    source = 'import { timeRangeStart } from "./filter-settings";\n' + source;
     const start = source.indexOf('  let threshold: number;');
     const end = source.indexOf('  const result = new Set<string>();', start);
     if (start < 0 || end < 0) throw Error('Classic inactivity source drift.');

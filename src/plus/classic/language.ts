@@ -47,6 +47,7 @@ const chinese = new Map(Object.entries({
   "1 hour": "1 小时",
   "3 hours": "3 小时",
   "6 hours": "6 小时",
+  "18 hours": "18 小时",
   "Today": "今天",
   "3 days": "3 天",
   "Uses Time range; All or Hidden disables time-based hiding": "按时间范围隐藏，选择「全部」或「隐藏」时停用此规则",

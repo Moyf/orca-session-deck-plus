@@ -1,4 +1,4 @@
-import { timeRangeStart } from "../../filter-settings";
+import { timeRangeStart } from "./filter-settings";
 import type { Session } from "./protocol";
 
 // Prefer journal evidence over status re-publication. In particular, never

@@ -1,5 +1,15 @@
 # 更新日志
 
+## 0.2.20
+
+### 新增
+
+- 时间范围在“6 小时”和“今天”之间新增“18 小时”，从当前时刻向前滚动计算，跨午夜也有效。保留原有选择和默认值。
+
+### Added
+
+- The new 18 hours option between 6 hours and Today uses a rolling window across midnight. Saved choices and defaults are unchanged.
+
 ## 0.2.19
 
 ### 修复

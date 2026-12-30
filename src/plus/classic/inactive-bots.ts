@@ -1,4 +1,4 @@
-import { timeRangeStart } from "../../filter-settings";
+import { timeRangeStart } from "./filter-settings";
 import type { Relation, Session } from "./protocol";
 
 // Only exact roster/chat ownership and exact dispatch parent edges count.

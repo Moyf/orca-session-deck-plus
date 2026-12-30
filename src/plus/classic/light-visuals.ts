@@ -4,7 +4,7 @@ export function lightTitle(row: Session): string {
   return row.botHomeChat && row.botName ? row.botName : row.title;
 }
 
-export { DEFAULT_CONTROLS, readControls } from "../../filter-settings";
+export { DEFAULT_CONTROLS, readControls } from "./filter-settings";
 const titleOrder = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
 export function sortSessions(rows: Session[], order: string, existingOrder: ReadonlyMap<string, number>) {

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { registerHooks } = require('node:module');
 const hook = registerHooks?.({
   resolve(specifier, context, next) {
-    if (['../../filter-settings', './session-window'].includes(specifier) && context.parentURL?.includes('/src/plus/classic/'))
+    if (['../../filter-settings', './filter-settings', './session-window'].includes(specifier) && context.parentURL?.includes('/src/plus/classic/'))
       return next(specifier + '.ts', context);
     return next(specifier, context);
   }
@@ -19,6 +19,23 @@ const bot = { id: 'bot', botId: 'b', botHome: true, botHomeChat: true, workspace
   status: 'done', unread: false, stateChangedAt: now - 7200000, lastMessageAt: now - 7200000 };
 const child = { ...bot, id: 'child', botId: undefined, botHome: false, botHomeChat: false, workspaceId: 'project' };
 const parentLink = { from: bot.id, to: child.id, kind: 'parent' };
+
+test('18 hours survives reload and includes exactly the rolling cutoff across midnight', () => {
+  const html = require('node:fs').readFileSync(require.resolve('../src/plus/classic/dots.html'), 'utf8');
+  const menu = html.split('id="completed"')[1].split('</select>')[0];
+  assert.deepEqual([...menu.matchAll(/option value="([^"]+)"/g)].map(m => m[1]),
+    ['hide', '30', '60', '180', '360', '1080', 'today', '4320', 'all']);
+  const prefs = readControls(JSON.parse(JSON.stringify({ completed: '1080', hideInactiveBots: true })));
+  assert.equal(prefs.completed, '1080');
+  assert.equal(prefs.hideInactiveBots, true);
+  const time = new Date(2026, 11, 30, 2).getTime();
+  const edge = time - 18 * 3600000;
+  const rows = [{ ...bot, lastMessageAt: edge }, { ...child, lastMessageAt: edge - 1 }];
+  assert.deepEqual(visibleSessions(rows, 'all', prefs.completed, time), [rows[0]]);
+  assert.deepEqual(visibleSessions(rows, 'all', 'today', time), []);
+  for (const offset of [0, 1])
+    assert.equal(inactiveBotRows(rows, [parentLink], prefs.completed, time + offset, null).has(bot.id), offset === 1);
+});
 
 test('30 minutes applies independently to every Bot chat, worker and unknown tab even when siblings are active', () => {
   const edge = now - 30 * 60000;
